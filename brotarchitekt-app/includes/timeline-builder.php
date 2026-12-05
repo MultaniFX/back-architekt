@@ -65,16 +65,31 @@ class TimelineBuilder {
 		if ($leavening === 'yeast') return;
 		if ($st_ready) { $ctx->log('Timeline', 'C.6: ST bereit', Lang::get('tl_sourdough_ready')); return; }
 
-		if ($time_budget_h >= 8) {
-			$this->step(Lang::get('tl_sourdough_refresh'), 240, Lang::get('tl_sourdough_refresh_desc'));
+		// Inaktiver Sauerteig wird EINMAL aufgefrischt; diese Auffrischung ist zugleich
+		// der Sauerteig fuer den Teig. Dauer und Verhaeltnis nach Zeitfenster (C.2, C.4, C.6).
+		$is_lm = $ctx->input['sourdoughType'] === 'lievito_madre';
+
+		// C.3: Zweistufiger Roggensauer nur bei 24h-Roggenbroten.
+		if ($time_budget_h >= 24 && $ctx->input['sourdoughType'] === 'rye' && $ctx->rye_share > 50) {
+			$this->step(Lang::get('tl_sourdough_stage1'), 960, Lang::get('tl_sourdough_stage1_desc'));
+			$this->step(Lang::get('tl_sourdough_stage2'), 240, Lang::get('tl_sourdough_stage2_desc'), false);
+			$ctx->log('Timeline', 'C.3: Zweistufiger Roggensauer', 'Stufe 1 16h (1:10:10) + Stufe 2 4h (1:1:1,2)');
+			return;
 		}
 
-		if ($time_budget_h >= 24) $st_duration = 720;
-		elseif ($time_budget_h >= 12) $st_duration = 480;
-		elseif ($time_budget_h >= 8) $st_duration = 240;
-		else $st_duration = 360;
+		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
+		if ($time_budget_h >= 16) {
+			$st_duration = 720; $ratio = $is_lm ? '1:10:5' : '1:10:10';
+		} elseif ($time_budget_h >= 12) {
+			$st_duration = 480; $ratio = $is_lm ? '1:5:2,5' : '1:5:5';
+		} else {
+			// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
+			$st_duration = 240; $ratio = $is_lm ? '1:2:1' : '1:3:3';
+		}
+		$hours = intdiv($st_duration, 60);
 
-		$this->step(Lang::get('tl_sourdough_set'), $st_duration, Lang::get('tl_sourdough_set_desc'), false);
+		$this->step(Lang::get('tl_sourdough_set'), $st_duration, Lang::get('tl_sourdough_set_desc', $ratio, $hours), false);
+		$ctx->log('Timeline', 'C.6: ST-Auffrischung', $time_budget_h . 'h → eine Stufe ' . $ratio . ', ' . $hours . 'h');
 	}
 
 	private function add_parallel_steps(): void {
@@ -122,10 +137,17 @@ class TimelineBuilder {
 
 	private function add_stretch_fold(): int {
 		if ($this->ctx->rye_share >= 75) return 0;
+		// F.3: 3 Runden im Abstand von 15 min. Die erste Runde kommt nach 15 min Teigruhe,
+		// nach der letzten geht es ohne Wartezeit mit der Stockgare weiter.
+		$fold_min = 5;
 		for ($i = 1; $i <= 3; $i++) {
-			$this->step(Lang::get('tl_stretch_fold', $i), 15, Lang::get('tl_stretch_fold_desc'));
+			$this->t += 15 * 60;
+			$desc = $i === 1 ? Lang::get('tl_stretch_fold_desc_first')
+				: ($i === 3 ? Lang::get('tl_stretch_fold_desc_last') : Lang::get('tl_stretch_fold_desc'));
+			$this->step(Lang::get('tl_stretch_fold', $i), $fold_min, $desc, false);
 		}
-		return 45;
+		$this->t += $fold_min * 60;
+		return 45 + $fold_min;
 	}
 
 	private function build_warm_only(int $stockgare_total, int $sf_minutes): void {

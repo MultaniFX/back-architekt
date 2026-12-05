@@ -106,32 +106,53 @@ class Brotarchitekt_Timeline_Builder {
 			return;
 		}
 
-		// Auffrischung (Regelwerk C.6: <8h muss bereit sein, 8-12h schnelle Auffrischung)
-		if ( $time_budget_h >= 8 ) {
+		// Inaktiver Sauerteig wird EINMAL aufgefrischt; diese Auffrischung ist zugleich
+		// der Sauerteig fuer den Teig. Dauer und Verhaeltnis nach Zeitfenster (C.2, C.4, C.6).
+		$is_lm = $ctx->input['sourdoughType'] === 'lievito_madre';
+
+		// C.3: Zweistufiger Roggensauer nur bei 24h-Roggenbroten.
+		if ( $time_budget_h >= 24 && $ctx->input['sourdoughType'] === 'rye' && $ctx->rye_share > 50 ) {
 			$this->step(
-				__( 'Sauerteig auffrischen', 'brotarchitekt' ),
-				240,
-				__( 'Anstellgut mit Mehl und Wasser im Verhältnis 1:3:3 (bzw. 1:2:1 bei Lievito Madre) mischen. 4 Stunden bei Raumtemperatur reifen lassen.', 'brotarchitekt' )
+				__( 'Sauerteig Stufe 1', 'brotarchitekt' ),
+				960,
+				__( 'Anstellgut mit Mehl und Wasser im Verhältnis 1:10:10 mischen (z. B. 10 g Anstellgut + 100 g Mehl + 100 g Wasser). 16 Stunden bei 23–24 °C reifen lassen.', 'brotarchitekt' )
 			);
+			$this->step(
+				__( 'Sauerteig Stufe 2', 'brotarchitekt' ),
+				240,
+				__( 'Sauerteig aus Stufe 1 mit Mehl und Wasser im Verhältnis 1:1:1,2 mischen (z. B. 200 g Stufe 1 + 200 g Mehl + 240 g Wasser). 4 Stunden bei 20–21 °C reifen lassen.', 'brotarchitekt' ),
+				false // parallele Steps folgen
+			);
+			$ctx->log( 'Timeline', 'C.3: Zweistufiger Roggensauer', 'Stufe 1 16h (1:10:10) + Stufe 2 4h (1:1:1,2)' );
+			return;
 		}
 
-		// ST ansetzen (Dauer je nach Gesamtzeit, Regelwerk C.4)
-		if ( $time_budget_h >= 24 ) {
-			$st_duration = 720; // 12h
+		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
+		if ( $time_budget_h >= 16 ) {
+			$st_duration = 720;
+			$ratio       = $is_lm ? '1:10:5' : '1:10:10';
 		} elseif ( $time_budget_h >= 12 ) {
-			$st_duration = 480; // 8h
-		} elseif ( $time_budget_h >= 8 ) {
-			$st_duration = 240; // 4h
+			$st_duration = 480;
+			$ratio       = $is_lm ? '1:5:2,5' : '1:5:5';
 		} else {
-			$st_duration = 360; // 6h default
+			// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
+			$st_duration = 240;
+			$ratio       = $is_lm ? '1:2:1' : '1:3:3';
 		}
+		$hours = intdiv( $st_duration, 60 );
 
 		$this->step(
 			__( 'Sauerteig ansetzen', 'brotarchitekt' ),
 			$st_duration,
-			__( 'Sauerteig mit Mehl und Wasser mischen. Reifen lassen bis er deutlich aufgeht.', 'brotarchitekt' ),
+			sprintf(
+				/* translators: 1: Verhaeltnis Anstellgut:Mehl:Wasser, 2: Stunden */
+				__( 'Anstellgut mit Mehl und Wasser im Verhältnis %1$s (Anstellgut:Mehl:Wasser) mischen und ca. %2$d Stunden bei 23–24 °C reifen lassen, bis er deutlich aufgegangen ist. Das ist der Sauerteig für den Teig.', 'brotarchitekt' ),
+				$ratio,
+				$hours
+			),
 			false // Zeit NICHT vorruecken — parallele Steps folgen
 		);
+		$ctx->log( 'Timeline', 'C.6: ST-Auffrischung', $time_budget_h . 'h → eine Stufe ' . $ratio . ', ' . $hours . 'h' );
 	}
 
 	/** Bruehstueck + Kochstueck (parallel zum ST oder eigener Schritt). */
@@ -230,24 +251,37 @@ class Brotarchitekt_Timeline_Builder {
 	/**
 	 * Stretch & Fold (Fix 8: innerhalb der Stockgare).
 	 *
-	 * Regelwerk F.3: 3 Runden alle 15 min, nicht bei Roggen >= 75%.
+	 * Regelwerk F.3: 3 Runden im Abstand von 15 min, nicht bei Roggen >= 75%.
+	 * Die erste Runde kommt nach 15 min Teigruhe, nach der letzten geht es
+	 * ohne Wartezeit mit der Stockgare weiter.
 	 *
-	 * @return int Verbrauchte Minuten (45 oder 0)
+	 * @return int Verbrauchte Minuten (50 oder 0)
 	 */
 	private function add_stretch_fold(): int {
 		if ( $this->ctx->rye_share >= 75 ) {
 			return 0;
 		}
 
+		$fold_min = 5;
 		for ( $i = 1; $i <= 3; $i++ ) {
+			$this->t += 15 * 60;
+			if ( 1 === $i ) {
+				$desc = __( 'Nach dem Kneten 15 Min abgedeckt ruhen lassen. Dann den Teig in der Schüssel lassen, mit nassen Händen eine Seite hochziehen, zur Mitte falten. Schüssel 90° drehen, wiederholen. 4x (Nord, Süd, Ost, West). Abdecken, nach 15 Min folgt die nächste Runde.', 'brotarchitekt' );
+			} elseif ( 3 === $i ) {
+				$desc = __( 'Letzte Runde: eine Seite hochziehen, zur Mitte falten. Schüssel 90° drehen, wiederholen. 4x (Nord, Süd, Ost, West). Abdecken, danach direkt weiter mit der Stockgare – keine zusätzliche Wartezeit.', 'brotarchitekt' );
+			} else {
+				$desc = __( 'Teig in der Schüssel: eine Seite hochziehen, zur Mitte falten. Schüssel 90° drehen, wiederholen. 4x (Nord, Süd, Ost, West). Abdecken, nach 15 Min folgt die nächste Runde.', 'brotarchitekt' );
+			}
 			$this->step(
 				sprintf( __( 'Stretch & Fold Runde %d', 'brotarchitekt' ), $i ),
-				15,
-				__( 'Teig in der Schüssel: eine Seite hochziehen, zur Mitte falten. Schüssel 90° drehen, wiederholen. 4x (Nord, Süd, Ost, West). Abdecken, 15 Min warten.', 'brotarchitekt' )
+				$fold_min,
+				$desc,
+				false
 			);
 		}
+		$this->t += $fold_min * 60;
 
-		return 45;
+		return 45 + $fold_min;
 	}
 
 	// ══════════════════════════════════════════════════
