@@ -790,7 +790,8 @@
 					const tr = document.createElement('tr');
 					let amountStr = item.amount + ' ' + (item.unit || 'g');
 					if (item.percent != null && item.percent !== undefined) amountStr += ' (' + item.percent + ' %)';
-					tr.innerHTML = '<td>' + escapeHtml(item.name) + '</td><td>' + amountStr + '</td>';
+					if (item.note) amountStr = '–';
+					tr.innerHTML = '<td>' + escapeHtml(item.name) + (item.note ? '<br><small class="brotarchitekt-hint">' + escapeHtml(item.note) + '</small>' : '') + '</td><td>' + amountStr + '</td>';
 					tbody.appendChild(tr);
 				});
 				ingContainer.appendChild(section);

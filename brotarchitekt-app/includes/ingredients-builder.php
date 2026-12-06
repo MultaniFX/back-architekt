@@ -116,7 +116,10 @@ class IngredientsBuilder {
 			if ($g <= 0) continue;
 			$main_items[] = array('name' => BrotarchitektData::get_flour_label($id), 'amount' => $g, 'unit' => 'g', 'percent' => $this->pct($g));
 		}
-		$main_items[] = array('name' => Lang::get('ing_water'), 'amount' => $water_main, 'unit' => 'g', 'percent' => $this->pct($water_main));
+		$water_item = array('name' => Lang::get('ing_water'), 'amount' => $water_main, 'unit' => 'g', 'percent' => $this->pct($water_main));
+		// Alles Wasser steckt schon in Sauerteig, Brueh- und Kochstueck: Hinweis statt "0 g".
+		if ($water_main <= 0) $water_item['note'] = Lang::get('ing_water_in_pre_doughs');
+		$main_items[] = $water_item;
 		if ($hefe_g > 0) {
 			$main_items[] = array('name' => Lang::get('ing_yeast'), 'amount' => $hefe_g, 'unit' => 'g', 'percent' => $this->pct($hefe_g));
 		}

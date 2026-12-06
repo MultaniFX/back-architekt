@@ -152,7 +152,12 @@ class Brotarchitekt_Ingredients_Builder {
 				'percent' => $this->pct( $g ),
 			);
 		}
-		$main_items[] = array( 'name' => __( 'Wasser', 'brotarchitekt' ), 'amount' => $water_main, 'unit' => 'g', 'percent' => $this->pct( $water_main ) );
+		$water_item = array( 'name' => __( 'Wasser', 'brotarchitekt' ), 'amount' => $water_main, 'unit' => 'g', 'percent' => $this->pct( $water_main ) );
+		// Alles Wasser steckt schon in Sauerteig, Brueh- und Kochstueck: Hinweis statt "0 g".
+		if ( $water_main <= 0 ) {
+			$water_item['note'] = __( 'Kein extra Wasser – das Wasser steckt in den Vorteigen', 'brotarchitekt' );
+		}
+		$main_items[] = $water_item;
 		if ( $hefe_g > 0 ) {
 			$main_items[] = array( 'name' => __( 'Hefe (frisch)', 'brotarchitekt' ), 'amount' => $hefe_g, 'unit' => 'g', 'percent' => $this->pct( $hefe_g ) );
 		}

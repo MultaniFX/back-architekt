@@ -837,7 +837,9 @@ function renderRecipe(recipe) {
 		(g.items || []).forEach(item => {
 			let amountStr = item.amount + ' ' + (item.unit || 'g');
 			if (item.percent != null) amountStr += ' (' + item.percent + '%)';
-			ingHtml += `<div class="flex justify-between px-4 py-2 text-sm"><span class="text-gray-800">${esc(item.name)}</span><span class="text-gray-600 font-medium">${amountStr}</span></div>`;
+			if (item.note) amountStr = '–';
+			const noteHtml = item.note ? `<span class="block text-xs text-gray-500">${esc(item.note)}</span>` : '';
+			ingHtml += `<div class="flex justify-between px-4 py-2 text-sm"><span class="text-gray-800">${esc(item.name)}${noteHtml}</span><span class="text-gray-600 font-medium">${amountStr}</span></div>`;
 		});
 		ingHtml += '</div></div>';
 	});

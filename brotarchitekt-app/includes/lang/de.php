@@ -289,6 +289,7 @@ return array(
 	'tl_anspring'              => 'Anspringzeit (warm)',
 	'tl_anspring_desc'         => 'Teig abgedeckt bei Raumtemperatur anspringen lassen, bevor er in den Kühlschrank kommt. Die Anspringzeit zählt ab dem Kneten – Kneten und Stretch & Fold sind schon eingerechnet.',
 	'tl_cold_stock'            => 'Stockgare im Kühlschrank',
+	'ing_water_in_pre_doughs'  => 'Kein extra Wasser – das Wasser steckt in den Vorteigen',
 	'warn_cold_skipped'        => 'Für eine kalte Gare im Kühlschrank (mind. 6 Stunden) reicht das Zeitbudget nicht – dieses Rezept wird warm geführt. Mit mehr Zeit oder aktivem Sauerteig ist die kalte Gare möglich.',
 	'tl_cold_hint'             => 'Hinweis: Für eine Übernachtgare sind auch 8 Stunden kein Problem, die kalte Gare kann auf bis zu 10 Stunden verlängert werden.',
 	'tl_pre_dough_ahead'       => 'Kann mindestens 2 Stunden, aber auch bis zu 12 Stunden vorher zubereitet werden (z. B. am Vorabend).',
