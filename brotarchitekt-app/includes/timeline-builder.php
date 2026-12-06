@@ -105,7 +105,10 @@ class TimelineBuilder {
 		if ($ctx->has_kochstueck) {
 			$items[] = array(Lang::get('tl_kochstueck'), Lang::get('tl_kochstueck_desc', $ctx->kochstueck_flour_label));
 		}
-		if (empty($items)) return;
+		if (empty($items)) {
+			if ($has_st_step) $this->advance_past_parallel();
+			return;
+		}
 
 		if ($has_st_step) {
 			foreach ($items as [$label, $desc]) $this->step_parallel($label, 120, $desc);

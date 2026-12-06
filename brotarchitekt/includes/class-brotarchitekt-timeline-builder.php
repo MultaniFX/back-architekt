@@ -181,6 +181,9 @@ class Brotarchitekt_Timeline_Builder {
 			);
 		}
 		if ( empty( $items ) ) {
+			if ( $has_st_step ) {
+				$this->advance_past_parallel(); // Teig wartet auf den Sauerteig
+			}
 			return;
 		}
 
