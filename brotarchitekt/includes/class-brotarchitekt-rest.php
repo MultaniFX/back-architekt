@@ -27,7 +27,8 @@ class Brotarchitekt_REST {
 				'mainFlours'      => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'default' => array() ),
 				'sideFlours'      => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'default' => array() ),
 				'extras'          => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'default' => array() ),
-				'backMethod'      => array( 'type' => 'string', 'enum' => array( 'pot', 'stone', 'steel' ), 'default' => 'pot' ),
+				'backMethod'      => array( 'type' => 'string', 'enum' => array( 'pot', 'stone', 'steel', 'tray' ), 'default' => 'pot' ),
+				'mode'            => array( 'type' => 'string', 'enum' => array( 'recipe', 'check' ), 'default' => 'recipe' ),
 			),
 		) );
 	}
@@ -70,8 +71,18 @@ class Brotarchitekt_REST {
 				$input['backMethod'] = 'pot';
 			}
 
-			$calc   = new Brotarchitekt_Calculator();
+			$calc = new Brotarchitekt_Calculator();
+
+			// Vorab-Pruefung fuer die Oberflaeche: passt die Auswahl ins Zeitbudget?
+			$mode = $request->get_param( 'mode' ) ?? ( $input['mode'] ?? 'recipe' );
+			if ( $mode === 'check' ) {
+				return new WP_REST_Response( self::time_check( $calc, $input ), 200 );
+			}
+
 			$recipe = $calc->calculate( $input );
+			if ( ! $recipe['feasibility']['fits'] ) {
+				$recipe['feasibility'] = array_merge( $recipe['feasibility'], self::time_check( $calc, $input ) );
+			}
 
 			return new WP_REST_Response( $recipe, 200 );
 		} catch ( \Throwable $e ) {
@@ -83,5 +94,24 @@ class Brotarchitekt_REST {
 				500
 			);
 		}
+	}
+
+	/**
+	 * Mindestzeit fuer die Auswahl, zusaetzlich mit aktivem Sauerteig (fuer den Hilfetext).
+	 *
+	 * @param array<string, mixed> $input
+	 * @return array<string, mixed>
+	 */
+	private static function time_check( Brotarchitekt_Calculator $calc, array $input ): array {
+		$fits = $calc->calculate( $input )['feasibility'];
+		$out  = array(
+			'fits'       => $fits['fits'],
+			'end_hours'  => $fits['end_hours'],
+			'min_budget' => $calc->min_budget( $input ),
+		);
+		if ( ( $input['leavening'] ?? 'yeast' ) !== 'yeast' && ( $input['sourdoughReady'] ?? 'yes' ) !== 'yes' ) {
+			$out['min_budget_ready'] = $calc->min_budget( array_merge( $input, array( 'sourdoughReady' => 'yes' ) ) );
+		}
+		return $out;
 	}
 }

@@ -24,6 +24,11 @@ $jsLabels = json_encode(array(
 		1 => Lang::get('level_desc_1'), 2 => Lang::get('level_desc_2'),
 		3 => Lang::get('level_desc_3'), 4 => Lang::get('level_desc_4'), 5 => Lang::get('level_desc_5'),
 	),
+	'timeError' => array(
+		'title' => Lang::get('time_error_title'), 'min' => Lang::get('time_error_min'),
+		'explain' => Lang::get('time_error_explain'), 'inactive' => Lang::get('time_error_inactive'),
+		'fix' => Lang::get('time_error_fix'), 'none' => Lang::get('time_error_none'), 'goto' => Lang::get('time_error_goto'),
+	),
 	'vibe'      => array(
 		'fast' => Lang::get('vibe_fast'), 'relaxed' => Lang::get('vibe_relaxed'),
 		'cozy' => Lang::get('vibe_cozy'), 'overnight' => Lang::get('vibe_overnight'),
@@ -146,6 +151,7 @@ $L = fn(string $key, mixed ...$args) => Lang::get($key, ...$args);
 				<p class="text-center text-xl font-bold text-crust mt-3" id="time-value">12 <?= $L('step1_time_unit') ?></p>
 				<p class="text-center text-sm text-gray-500 italic mt-1" id="time-vibe"><?= $L('vibe_cozy') ?></p>
 				<p class="text-center text-xs text-gray-400 mt-2 hidden" id="cold-gare-hint"><?= $L('step1_cold_gare_hint') ?></p>
+				<p class="text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg p-3 mt-3 hidden" id="time-min-hint"><?= $L('step1_time_min_hint') ?></p>
 			</div>
 
 			<!-- Kühlschrank -->
@@ -286,6 +292,7 @@ $L = fn(string $key, mixed ...$args) => Lang::get($key, ...$args);
 		</div>
 
 		<div id="rye-hint" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg p-3"></div>
+		<div id="time-error" class="hidden mt-4 bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg p-4" role="alert"></div>
 	</section>
 
 	<!-- Modal: Mischverhältnisse -->
@@ -500,9 +507,55 @@ function updateSummary() {
 }
 
 // ── Step Navigation ──
+// ── Zeitbudget-Pruefung: unmoegliche Kombinationen sperren ──
+function timeStepAtLeast(h) { return TIME_STEPS.find(s => s >= h) || TIME_STEPS[TIME_STEPS.length - 1]; }
+
+function checkTime() {
+	syncState();
+	return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...buildBody(), mode: 'check' }) })
+		.then(res => res.ok ? res.json() : null)
+		.catch(() => null); // Pruefung nicht moeglich → nicht blockieren
+}
+
+function renderTimeError(res) {
+	const el = $('#time-error');
+	if (!res || res.fits) { el.classList.add('hidden'); el.innerHTML = ''; return true; }
+	const T = LABELS.timeError;
+	let html = `<p class="font-bold mb-1">${esc(T.title)}</p>`;
+	if (res.min_budget == null) {
+		html += `<p>${esc(T.none)}</p>`;
+	} else {
+		const target = timeStepAtLeast(res.min_budget);
+		html += `<p>${esc(T.min.replace('%d', target).replace('%d', state.timeBudget))}</p>`;
+		html += `<p class="mt-1">${esc(T.explain)}</p>`;
+		if (res.min_budget_ready != null && res.min_budget_ready < res.min_budget) {
+			html += `<p class="mt-1">${esc(T.inactive.replace('%d', timeStepAtLeast(res.min_budget_ready)))}</p>`;
+		}
+		html += `<p class="mt-1">${esc(T.fix.replace('%d', target))}</p>`;
+		html += `<button type="button" id="time-error-goto" class="mt-3 px-4 py-2 rounded-lg bg-crust text-white font-bold">${esc(T.goto)}</button>`;
+	}
+	el.innerHTML = html;
+	el.classList.remove('hidden');
+	const btn = $('#time-error-goto');
+	if (btn) btn.addEventListener('click', () => goStep(1));
+	return false;
+}
+
 function goStep(step) {
 	if (step >= 3 && !validateStep2()) { goStep(2); showStep2Error(true); return; }
 	showStep2Error(false);
+	// Ab Schritt 3 nur weiter, wenn die Auswahl ins Zeitbudget passt
+	if (step >= 3 && !state.timeChecked) {
+		checkTime().then(res => {
+			if (renderTimeError(res)) { state.timeChecked = true; goStep(step); state.timeChecked = false; }
+			else if (state.step !== 2) { showStep(2); }
+		});
+		return;
+	}
+	showStep(step);
+}
+
+function showStep(step) {
 
 	state.step = step;
 	for (let i = 1; i <= 5; i++) {
@@ -700,6 +753,16 @@ function updateBackRecommended() {
 	});
 }
 
+function buildBody() {
+	return {
+		timeBudget: state.timeBudget, experienceLevel: state.experienceLevel,
+		bakeFromFridge: state.bakeFromFridge, leavening: state.leavening,
+		sourdoughType: state.sourdoughType, sourdoughReady: state.sourdoughReady,
+		flourAmount: state.flourAmount, mainFlours: state.mainFlours,
+		sideFlours: state.sideFlours, extras: state.extras, backMethod: state.backMethod,
+	};
+}
+
 // ── Fetch Recipe ──
 function fetchRecipe() {
 	$('#step-5-empty').classList.add('hidden');
@@ -708,13 +771,7 @@ function fetchRecipe() {
 	$('#loading').classList.remove('hidden');
 	$$('.step-section').forEach(el => el.classList.add('hidden'));
 
-	const body = {
-		timeBudget: state.timeBudget, experienceLevel: state.experienceLevel,
-		bakeFromFridge: state.bakeFromFridge, leavening: state.leavening,
-		sourdoughType: state.sourdoughType, sourdoughReady: state.sourdoughReady,
-		flourAmount: state.flourAmount, mainFlours: state.mainFlours,
-		sideFlours: state.sideFlours, extras: state.extras, backMethod: state.backMethod,
-	};
+	const body = buildBody();
 
 	fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 		.then(res => {
@@ -863,10 +920,13 @@ function init() {
 		updateTimeVibe(state.timeBudget);
 		$('#fridge-card').classList.toggle('hidden', state.timeBudget < 12);
 		$('#cold-gare-hint').classList.toggle('hidden', state.timeBudget < 12);
+		$('#time-min-hint').classList.toggle('hidden', state.timeBudget >= 6);
+		$('#time-error').classList.add('hidden');
 		updateSummary();
 	});
 	updateTimeVibe(state.timeBudget);
 	$('#cold-gare-hint').classList.toggle('hidden', state.timeBudget < 12);
+	$('#time-min-hint').classList.toggle('hidden', state.timeBudget >= 6);
 
 	// Level slider
 	const levelSlider = $('#level-slider');
@@ -893,6 +953,7 @@ function init() {
 				c.classList.toggle('is-selected', c === btn);
 			});
 			$('#sourdough-options').classList.toggle('hidden', state.leavening === 'yeast');
+			$('#time-error').classList.add('hidden');
 			$('#beginner-st-hint').classList.toggle('hidden', !(state.leavening === 'sourdough' && state.experienceLevel <= 2));
 			renderExtras();
 			updateSummary();
@@ -921,7 +982,7 @@ function init() {
 	});
 
 	// Sourdough ready toggle
-	$('#sourdough-ready').addEventListener('change', (e) => { state.sourdoughReady = e.target.checked ? 'yes' : 'no'; });
+	$('#sourdough-ready').addEventListener('change', (e) => { state.sourdoughReady = e.target.checked ? 'yes' : 'no'; $('#time-error').classList.add('hidden'); });
 
 	// Flour amount stepper
 	function setFlourAmount(v) {
@@ -951,7 +1012,7 @@ function init() {
 	$('#calculate-btn').addEventListener('click', () => {
 		syncState();
 		if (!validateStep2()) { goStep(2); showStep2Error(true); return; }
-		fetchRecipe();
+		goStep(5); // prueft vorher das Zeitbudget
 	});
 
 	// Flour ratio modal

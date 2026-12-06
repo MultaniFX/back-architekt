@@ -33,6 +33,16 @@ require_once __DIR__ . '/includes/calculator.php';
 
 Lang::load('de');
 
+/** Mindestzeit fuer die Auswahl, zusaetzlich mit aktivem Sauerteig (fuer den Hilfetext). */
+function time_check(Calculator $calc, array $input): array {
+	$fits = $calc->calculate($input)['feasibility'];
+	$out = array('fits' => $fits['fits'], 'end_hours' => $fits['end_hours'], 'min_budget' => $calc->min_budget($input));
+	if (($input['leavening'] ?? 'yeast') !== 'yeast' && ($input['sourdoughReady'] ?? 'yes') !== 'yes') {
+		$out['min_budget_ready'] = $calc->min_budget(array_merge($input, array('sourdoughReady' => 'yes')));
+	}
+	return $out;
+}
+
 try {
 	$body = file_get_contents('php://input');
 	$input = json_decode($body, true);
@@ -50,7 +60,17 @@ try {
 	if (empty($input['backMethod'])) $input['backMethod'] = 'pot';
 
 	$calc = new Calculator();
+
+	// Vorab-Pruefung fuer die Oberflaeche: passt die Auswahl ins Zeitbudget?
+	if (($input['mode'] ?? '') === 'check') {
+		echo json_encode(time_check($calc, $input), JSON_UNESCAPED_UNICODE);
+		exit;
+	}
+
 	$recipe = $calc->calculate($input);
+	if (!$recipe['feasibility']['fits']) {
+		$recipe['feasibility'] = array_merge($recipe['feasibility'], time_check($calc, $input));
+	}
 
 	echo json_encode($recipe, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 } catch (\Throwable $e) {

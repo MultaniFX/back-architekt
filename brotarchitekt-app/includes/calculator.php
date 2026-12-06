@@ -3,7 +3,42 @@ declare(strict_types=1);
 
 class Calculator {
 
+	/** Spielraum: Brot darf hoechstens so viel nach Ablauf des Zeitbudgets aus dem Ofen kommen. */
+	public const BUDGET_TOLERANCE_MIN = 30;
+	public const MIN_BUDGET_H = 4;
+	public const MAX_BUDGET_H = 48;
+
+	/**
+	 * Berechnet das Rezept. Passt es mit der laengsten Sauerteig-Fuehrung nicht ins Zeitbudget,
+	 * wird die naechstkuerzere Fuehrung gewaehlt (12h → 8h → 4h).
+	 */
 	public function calculate(array $input): array {
+		$recipe = $this->calculate_once($input, $ctx);
+		while (!$recipe['feasibility']['fits'] && ($plan = $ctx->sourdough_plan()) !== null) {
+			if ($plan['type'] === 'two_stage') {
+				$input['_noTwoStage'] = true;
+			} elseif ($plan['type'] === 'single' && $plan['minutes'] > 240) {
+				$input['_stMaxMinutes'] = $plan['minutes'] - 1;
+			} else {
+				break;
+			}
+			$recipe = $this->calculate_once($input, $ctx);
+		}
+		return $recipe;
+	}
+
+	/**
+	 * Kleinstes ganzzahliges Zeitbudget (h), bei dem diese Auswahl ins Budget passt; null = keins bis 48h.
+	 */
+	public function min_budget(array $input): ?int {
+		for ($h = self::MIN_BUDGET_H; $h <= self::MAX_BUDGET_H; $h++) {
+			$input['timeBudget'] = $h;
+			if ($this->calculate($input)['feasibility']['fits']) return $h;
+		}
+		return null;
+	}
+
+	private function calculate_once(array $input, ?RecipeContext &$ctx = null): array {
 		$ctx = new RecipeContext($input);
 
 		(new LeavenCalculator())->compute($ctx);
@@ -22,10 +57,24 @@ class Calculator {
 			'timeline'    => $timeline,
 			'baking'      => $baking->get_instructions($ctx),
 			'warnings'    => $this->get_warnings($ctx),
+			'feasibility' => self::feasibility($ctx, $timeline),
 			'debug'       => array(
 				'input'     => $ctx->get_input_summary(),
 				'decisions' => $ctx->decisions,
 			),
+		);
+	}
+
+	/** Passt der Zeitplan ins Budget? Massgeblich ist das Ende des Backens. */
+	private static function feasibility(RecipeContext $ctx, array $timeline): array {
+		$bake_end = 0;
+		foreach ($timeline as $s) {
+			if ($s['label'] === Lang::get('tl_bake')) $bake_end = $s['time'] + $s['duration'] * 60;
+		}
+		$budget = (int) $ctx->input['timeBudget'] * 3600;
+		return array(
+			'fits'      => $bake_end <= $budget + self::BUDGET_TOLERANCE_MIN * 60,
+			'end_hours' => round($bake_end / 3600, 2),
 		);
 	}
 
@@ -89,6 +138,9 @@ class Calculator {
 		$w = array();
 		if ((int) $ctx->input['timeBudget'] < 8 && $ctx->input['leavening'] !== 'yeast') {
 			$w[] = Lang::get('warn_sourdough_ready');
+		}
+		if ($ctx->cold_skipped) {
+			$w[] = Lang::get('warn_cold_skipped');
 		}
 		if ($ctx->rye_share >= 75) {
 			$w[] = Lang::get('warn_rye_rest');

@@ -125,6 +125,7 @@
 			});
 			select.value = state.mainFlours[i] || '';
 			select.addEventListener('change', function () {
+				hideTimeError();
 				state.mainFlours[i] = select.value || null;
 				state.mainFlours = state.mainFlours.filter(Boolean);
 				var req = app.querySelector('[data-step-2-required]');
@@ -172,6 +173,7 @@
 				});
 				select.value = state.sideFlours[i] || '';
 				select.addEventListener('change', () => {
+					hideTimeError();
 					state.sideFlours[i] = select.value || null;
 					state.sideFlours = state.sideFlours.filter(Boolean);
 					updateSummary();
@@ -290,7 +292,91 @@
 		}
 	}
 
+	// ── Zeitbudget-Pruefung: unmoegliche Kombinationen sperren ──
+	function syncStateFromDom() {
+		state.mainFlours = Array.from(app.querySelectorAll('[data-main-flours] select')).map(function (s) { return s.value; }).filter(Boolean);
+		state.sideFlours = Array.from(app.querySelectorAll('[data-side-flours] select')).map(function (s) { return s.value; }).filter(Boolean);
+		var flourInputEl = app.querySelector('[data-flour-amount-input]');
+		if (flourInputEl) state.flourAmount = parseInt(flourInputEl.value, 10) || 500;
+	}
+
+	function buildBody() {
+		return {
+			timeBudget: state.timeBudget,
+			experienceLevel: state.experienceLevel,
+			bakeFromFridge: state.bakeFromFridge,
+			leavening: state.leavening,
+			sourdoughType: state.sourdoughType,
+			sourdoughReady: state.sourdoughReady,
+			flourAmount: state.flourAmount,
+			mainFlours: Array.isArray(state.mainFlours) ? state.mainFlours : [],
+			sideFlours: Array.isArray(state.sideFlours) ? state.sideFlours : [],
+			extras: Array.isArray(state.extras) ? state.extras : [],
+			backMethod: state.backMethod || 'pot',
+		};
+	}
+
+	function checkTime() {
+		syncStateFromDom();
+		var body = buildBody();
+		body.mode = 'check';
+		return fetch(REST_URL, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': NONCE },
+			body: JSON.stringify(body),
+		})
+			.then(function (res) { return res.ok ? res.json() : null; })
+			.catch(function () { return null; }); // Pruefung nicht moeglich → nicht blockieren
+	}
+
+	function hideTimeError() {
+		var el = app.querySelector('[data-time-error]');
+		if (el) { el.hidden = true; el.innerHTML = ''; }
+	}
+
+	/** Zeigt den Hilfetext, wenn die Auswahl nicht ins Zeitbudget passt. true = passt. */
+	function renderTimeError(res) {
+		var el = app.querySelector('[data-time-error]');
+		if (!el || !res || res.fits !== false) { hideTimeError(); return true; }
+		var T = LABELS.timeError || {};
+		var html = '<p><strong>' + escapeHtml(T.title || '') + '</strong></p>';
+		if (res.min_budget == null) {
+			html += '<p>' + escapeHtml(T.none || '') + '</p>';
+		} else {
+			html += '<p>' + escapeHtml((T.min || '').replace('%1$d', res.min_budget).replace('%2$d', state.timeBudget)) + '</p>';
+			html += '<p>' + escapeHtml(T.explain || '') + '</p>';
+			if (res.min_budget_ready != null && res.min_budget_ready < res.min_budget) {
+				html += '<p>' + escapeHtml((T.inactive || '').replace('%d', res.min_budget_ready)) + '</p>';
+			}
+			html += '<p>' + escapeHtml((T.fix || '').replace('%d', res.min_budget)) + '</p>';
+			html += '<button type="button" class="brotarchitekt-btn brotarchitekt-btn--primary" data-time-error-goto>' + escapeHtml(T.goto || 'Zeit anpassen') + '</button>';
+		}
+		el.innerHTML = html;
+		el.hidden = false;
+		var btn = el.querySelector('[data-time-error-goto]');
+		if (btn) btn.addEventListener('click', function () { goStep(1); });
+		el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		return false;
+	}
+
+	/** Ab Schritt 3 nur weiter, wenn die Auswahl ins Zeitbudget passt. */
 	function goStep(step) {
+		if (step >= 3 && !state._timeChecked) {
+			checkTime().then(function (res) {
+				if (renderTimeError(res)) {
+					state._timeChecked = true;
+					showStep(step);
+					state._timeChecked = false;
+				} else if (state.step !== 2) {
+					showStep(2);
+				}
+			});
+			return;
+		}
+		showStep(step);
+	}
+
+	function showStep(step) {
 		state.step = step;
 		app.querySelectorAll('.brotarchitekt-step').forEach((section, i) => {
 			section.setAttribute('aria-hidden', i + 1 !== step);
@@ -348,9 +434,16 @@
 				updateTimeVibe(state.timeBudget);
 				const fridgeWrap = app.querySelector('[data-fridge-wrap]');
 				if (fridgeWrap) fridgeWrap.hidden = state.timeBudget < 12;
+				updateTimeMinHint();
+				hideTimeError();
 				updateSummary();
 			});
 		}
+		function updateTimeMinHint() {
+			var hint = app.querySelector('[data-time-min-hint]');
+			if (hint) hint.hidden = state.timeBudget >= 6;
+		}
+		updateTimeMinHint();
 
 		// Level-Slider + Level-Info-Box (Name + Beschreibung)
 		const levelInput = app.querySelector('#ba-level');
@@ -396,6 +489,7 @@
 				const so = app.querySelector('[data-sourdough-options]');
 				if (so) so.hidden = state.leavening === 'yeast';
 				app.querySelector('[data-sourdough-warning]').hidden = true;
+				hideTimeError();
 				app.querySelector('[data-beginner-st-hint]').hidden = !(state.leavening === 'sourdough' && state.experienceLevel <= 2);
 				updateSourdoughWarning();
 				renderExtras();
@@ -409,6 +503,7 @@
 		app.querySelectorAll('[data-sourdough-type] .brotarchitekt-chip').forEach(btn => {
 			btn.addEventListener('click', () => {
 				state.sourdoughType = btn.dataset.value;
+				hideTimeError();
 				app.querySelectorAll('[data-sourdough-type] .brotarchitekt-chip').forEach(c => c.classList.remove('is-selected'));
 				btn.classList.add('is-selected');
 			});
@@ -421,6 +516,7 @@
 			stReadyToggle.checked = state.sourdoughReady === 'yes';
 			stReadyToggle.addEventListener('change', () => {
 				state.sourdoughReady = stReadyToggle.checked ? 'yes' : 'no';
+				hideTimeError();
 				updateSourdoughWarning();
 			});
 		}
@@ -523,11 +619,8 @@
 				return;
 			}
 			showStep2Validation(false);
-			state.mainFlours = Array.from(app.querySelectorAll('[data-main-flours] select')).map(function (s) { return s.value; }).filter(Boolean);
-			state.sideFlours = Array.from(app.querySelectorAll('[data-side-flours] select')).map(function (s) { return s.value; }).filter(Boolean);
-			var flourInputEl = app.querySelector('[data-flour-amount-input]');
-			if (flourInputEl) state.flourAmount = parseInt(flourInputEl.value, 10) || 500;
-			fetchRecipe();
+			syncStateFromDom();
+			goStep(5); // prueft vorher das Zeitbudget
 			return;
 		}
 		if (a === 'new-recipe') {
@@ -595,19 +688,7 @@
 			step5Error.textContent = '';
 		}
 		showView('loading');
-		var body = {
-			timeBudget: state.timeBudget,
-			experienceLevel: state.experienceLevel,
-			bakeFromFridge: state.bakeFromFridge,
-			leavening: state.leavening,
-			sourdoughType: state.sourdoughType,
-			sourdoughReady: state.sourdoughReady,
-			flourAmount: state.flourAmount,
-			mainFlours: Array.isArray(state.mainFlours) ? state.mainFlours : [],
-			sideFlours: Array.isArray(state.sideFlours) ? state.sideFlours : [],
-			extras: Array.isArray(state.extras) ? state.extras : [],
-			backMethod: state.backMethod || 'pot',
-		};
+		var body = buildBody();
 		fetch(REST_URL, {
 			method: 'POST',
 			headers: {

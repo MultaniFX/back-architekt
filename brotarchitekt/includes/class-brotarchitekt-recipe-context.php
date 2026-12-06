@@ -75,6 +75,9 @@ class Brotarchitekt_Recipe_Context {
 	/** Kuehlschrank wird benutzt (>=12h und Roggen <75%) */
 	public bool $uses_fridge = false;
 
+	/** Kuehlschrankgare passte nicht ins Zeitbudget und wurde durch warme Gare ersetzt. */
+	public bool $cold_skipped = false;
+
 	/** Welche Mehle in Sauerteig/Kochstueck stecken (fuer Zutaten und Zeitplan). */
 	public string $sourdough_flour_label = '';
 	public string $kochstueck_flour_label = '';
@@ -162,18 +165,25 @@ class Brotarchitekt_Recipe_Context {
 
 		$h    = (int) $this->input['timeBudget'];
 		$type = $this->input['sourdoughType'];
-		if ( $h >= 24 && $type === 'rye' && $this->rye_share > 50 ) {
+		if ( $h >= 24 && $type === 'rye' && $this->rye_share > 50 && empty( $this->input['_noTwoStage'] ) ) {
 			return array( 'type' => 'two_stage', 'stage1' => array( 1, 10, 10 ), 'stage2' => array( 1, 1, 1.2 ) );
 		}
 		$is_lm = $type === 'lievito_madre';
+		// C.6: bis 12h nur schnelle Auffrischung, darueber normale/lange Fuehrung.
+		// Passt das Rezept damit nicht ins Zeitbudget, waehlt der Calculator die naechstkuerzere
+		// Fuehrung (_stMaxMinutes).
 		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
-		if ( $h >= 16 ) {
-			return array( 'type' => 'single', 'minutes' => 720, 'ratio' => $is_lm ? array( 1, 10, 5 ) : array( 1, 10, 10 ) );
+		$max_minutes = (int) ( $this->input['_stMaxMinutes'] ?? PHP_INT_MAX );
+		$options     = array(
+			array( 'min_h' => 16, 'minutes' => 720, 'ratio' => $is_lm ? array( 1, 10, 5 ) : array( 1, 10, 10 ) ),
+			array( 'min_h' => 13, 'minutes' => 480, 'ratio' => $is_lm ? array( 1, 5, 2.5 ) : array( 1, 5, 5 ) ),
+		);
+		foreach ( $options as $o ) {
+			if ( $h >= $o['min_h'] && $o['minutes'] <= $max_minutes ) {
+				return array( 'type' => 'single', 'minutes' => $o['minutes'], 'ratio' => $o['ratio'] );
+			}
 		}
-		if ( $h >= 12 ) {
-			return array( 'type' => 'single', 'minutes' => 480, 'ratio' => $is_lm ? array( 1, 5, 2.5 ) : array( 1, 5, 5 ) );
-		}
-		// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
+		// Schnelle Auffrischung (< 8h ist laut C.6 nicht vorgesehen und wird in der Oberflaeche gesperrt).
 		return array( 'type' => 'single', 'minutes' => 240, 'ratio' => $is_lm ? array( 1, 2, 1 ) : array( 1, 3, 3 ) );
 	}
 

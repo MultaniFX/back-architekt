@@ -32,13 +32,20 @@ class TimelineBuilder {
 		$ctx->log('Timeline', 'F.3: Stretch & Fold', 'S&F ' . $sf_minutes . ' min verbraucht');
 		$ctx->log('Timeline', 'F.4: ' . Lang::get('tl_stockgare') . ' gesamt', $stockgare_total . ' min (davon S&F ' . $sf_minutes . ' min, Rest ' . max(0, $stockgare_total - $sf_minutes) . ' min)');
 
+		// Kalte Gare nur, wenn mindestens COLD_MIN_H Stunden ins Budget passen; sonst warm fuehren.
+		$cold_done = false;
 		if ($ctx->uses_fridge && !$from_fridge) {
 			$ctx->log('Timeline', 'F.6: Gaervariante', 'Kalte Stockgare (Normal)');
-			$this->build_cold_stock($time_budget_h);
+			$cold_done = $this->build_cold_stock($time_budget_h);
 		} elseif ($ctx->uses_fridge && $from_fridge) {
 			$ctx->log('Timeline', 'F.6: Gaervariante', 'Kalte Stueckgare (Direkt)');
-			$this->build_cold_proof($stockgare_total, $sf_minutes, $time_budget_h);
-		} else {
+			$cold_done = $this->build_cold_proof($stockgare_total, $sf_minutes, $time_budget_h);
+		}
+		if ($ctx->uses_fridge && !$cold_done) {
+			$ctx->cold_skipped = true;
+			$ctx->log('Timeline', 'F.6: Gaervariante', 'Kalte Gare passt nicht ins Zeitbudget (< ' . self::COLD_MIN_H . 'h) → warm');
+			$this->build_warm_only($stockgare_total, $sf_minutes);
+		} elseif (!$ctx->uses_fridge) {
 			$ctx->log('Timeline', 'F.6: Gaervariante', 'Warm only');
 			$this->build_warm_only($stockgare_total, $sf_minutes);
 		}
@@ -171,7 +178,7 @@ class TimelineBuilder {
 	/** Kalte Gare: mindestens 6 h, Rest aus dem Zeitbudget. */
 	private const COLD_MIN_H = 6;
 
-	private function build_cold_stock(int $time_budget_h): void {
+	private function build_cold_stock(int $time_budget_h): bool {
 		$ctx = $this->ctx;
 		$formen_min = 10;
 		$akklim_min = 30;
@@ -187,7 +194,8 @@ class TimelineBuilder {
 		$anspring_min = $this->compute_anspringzeit($time_budget_h, max(self::COLD_MIN_H, $cold_estimate_h));
 		$anspring_rest = max(0, $anspring_min - $since_dough_min);
 		$available_for_cold = $budget_min - $elapsed_min - $anspring_rest - $fixed_after;
-		$cold_hours = max(self::COLD_MIN_H, intdiv($available_for_cold, 60));
+		if (intdiv($available_for_cold, 60) < self::COLD_MIN_H) return false;
+		$cold_hours = intdiv($available_for_cold, 60);
 		$ctx->log('Timeline', 'F.6: Anspringzeit', $anspring_min . ' min ab Teigbeginn, davon ' . $since_dough_min . ' min Kneten/S&F → Rest ' . $anspring_rest . ' min');
 		$ctx->log('Timeline', 'F.6: Kalte Stockgare', floor($available_for_cold / 60) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)');
 
@@ -198,21 +206,24 @@ class TimelineBuilder {
 		$this->step(Lang::get('tl_acclimatize'), $akklim_min, Lang::get('tl_acclimatize_desc'));
 		$this->add_forming();
 		$this->step(Lang::get('tl_stueckgare_warm'), $stueckgare_min, Lang::get('tl_stueckgare_warm_desc'));
+		return true;
 	}
 
-	private function build_cold_proof(int $stockgare_total, int $sf_minutes, int $time_budget_h): void {
+	private function build_cold_proof(int $stockgare_total, int $sf_minutes, int $time_budget_h): bool {
 		$ctx = $this->ctx;
 		$rest = max(0, $stockgare_total - $sf_minutes);
+		// Restbudget bis zum Backen; vorgeheizt wird waehrend der letzten Minuten im Kuehlschrank.
+		$bake_min = $this->baking->get_duration($ctx);
+		$available = $time_budget_h * 60 - intdiv($this->t, 60) - $rest - 10 - $bake_min;
+		if (intdiv($available, 60) < self::COLD_MIN_H) return false;
+		$cold_hours = intdiv($available, 60);
 		if ($rest > 0) {
 			$this->step(Lang::get('tl_stockgare_rest'), $rest, Lang::get('tl_stockgare_desc'));
 		}
 		$this->step(Lang::get('tl_form'), 10, Lang::get('tl_form_cold_desc'));
-		// Restbudget bis zum Backen; vorgeheizt wird waehrend der letzten Minuten im Kuehlschrank.
-		$bake_min = $this->baking->get_duration($ctx);
-		$available = $time_budget_h * 60 - intdiv($this->t, 60) - $bake_min;
-		$cold_hours = max(self::COLD_MIN_H, intdiv($available, 60));
 		$ctx->log('Timeline', 'F.6: Kalte Stueckgare', floor($available / 60) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)');
 		$this->step(Lang::get('tl_cold_proof'), $cold_hours * 60, Lang::get('tl_cold_proof_desc', $cold_hours) . $this->cold_hint($cold_hours));
+		return true;
 	}
 
 	/** Hinweis bei kurzer kalter Gare: Uebernacht mit 8-10 h ist ebenso gut. */

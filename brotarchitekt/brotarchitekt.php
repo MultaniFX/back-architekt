@@ -92,6 +92,18 @@ final class Brotarchitekt_Plugin {
 			'print'           => __( 'Drucken', 'brotarchitekt' ),
 			'calculate'       => __( 'Rezept berechnen', 'brotarchitekt' ),
 			'hours'           => __( 'Stunden', 'brotarchitekt' ),
+			'timeError'       => array(
+				'title'    => __( 'Das passt nicht in dein Zeitbudget', 'brotarchitekt' ),
+				/* translators: 1: Mindeststunden, 2: gewaehlte Stunden */
+				'min'      => __( 'Mit dieser Auswahl braucht dein Brot mindestens %1$d Stunden, bis es aus dem Ofen kommt. Gewählt sind %2$d Stunden.', 'brotarchitekt' ),
+				'explain'  => __( 'Ein Brot braucht vom Kneten bis aus dem Ofen mindestens ca. 5,5 Stunden; Sauerteig gärt langsamer als Hefe und braucht mehr.', 'brotarchitekt' ),
+				/* translators: %d: Stunden */
+				'inactive' => __( 'Ein nicht aktiver Sauerteig muss erst aufgefrischt werden – das dauert allein mindestens 4 Stunden. Mit aktivem Sauerteig reichen %d Stunden.', 'brotarchitekt' ),
+				/* translators: %d: Stunden */
+				'fix'      => __( 'Bitte erhöhe in Schritt 1 die Zeit auf mindestens %d Stunden oder ändere Triebmittel bzw. Sauerteig-Status.', 'brotarchitekt' ),
+				'none'     => __( 'Diese Kombination lässt sich auch mit 48 Stunden nicht sinnvoll planen. Bitte ändere Triebmittel oder Mehle.', 'brotarchitekt' ),
+				'goto'     => __( 'Zeit anpassen', 'brotarchitekt' ),
+			),
 			'mainFlourHint'   => __( 'Wähle bis zu', 'brotarchitekt' ),
 			'mainFloursLabel' => __( 'Hauptmehle', 'brotarchitekt' ),
 			'extrasCounter'   => __( 'Extras ausgewählt — Brühstück wird automatisch berechnet', 'brotarchitekt' ),
@@ -176,6 +188,7 @@ final class Brotarchitekt_Plugin {
 								<datalist id="ba-time-ticks"><option value="4" label="4h"><option value="6" label="6h"><option value="8" label="8h"><option value="12" label="12h"><option value="16" label="16h"><option value="24" label="24h"><option value="36" label="36h"><option value="48" label="48h"></datalist>
 								<output id="ba-time-value" class="brotarchitekt-setting-value" aria-live="polite">12 <?php esc_html_e( 'Stunden', 'brotarchitekt' ); ?></output>
 								<span class="brotarchitekt-time-vibe" data-time-vibe></span>
+								<p class="brotarchitekt-notice brotarchitekt-notice--info" data-time-min-hint hidden><?php esc_html_e( 'Gut zu wissen: Ein Brot braucht vom Kneten bis aus dem Ofen mindestens ca. 5,5 Stunden – Teig und Stockgare ca. 2–3 Stunden, Formen und Stückgare 1,5–2,5 Stunden, Vorheizen und Backen ca. 1 Stunde. Kürzer geht es nur mit Hefe und Weizen oder Dinkel. Für Sauerteig, Hybrid und Roggenbrote mindestens 6 Stunden wählen.', 'brotarchitekt' ); ?></p>
 							</div>
 							<div class="brotarchitekt-setting-card" data-fridge-wrap hidden>
 								<div class="brotarchitekt-setting-card-head">
@@ -258,6 +271,7 @@ final class Brotarchitekt_Plugin {
 							<p class="brotarchitekt-hint"><?php esc_html_e( 'Basis für alle Berechnungen (in 50g-Schritten, max 1000g)', 'brotarchitekt' ); ?></p>
 						</div>
 						<div class="brotarchitekt-notice brotarchitekt-notice--warning" data-rye-hint hidden></div>
+						<div class="brotarchitekt-notice brotarchitekt-notice--error" data-time-error hidden role="alert"></div>
 					</section>
 
 					<section class="brotarchitekt-step" data-step="3" aria-hidden="true">

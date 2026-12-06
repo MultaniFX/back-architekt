@@ -19,11 +19,54 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Brotarchitekt_Calculator {
 
+	/** Spielraum: Brot darf hoechstens so viel nach Ablauf des Zeitbudgets aus dem Ofen kommen. */
+	public const BUDGET_TOLERANCE_MIN = 30;
+	public const MIN_BUDGET_H         = 4;
+	public const MAX_BUDGET_H         = 48;
+
 	/**
+	 * Berechnet das Rezept. Passt es mit der laengsten Sauerteig-Fuehrung nicht ins Zeitbudget,
+	 * wird die naechstkuerzere Fuehrung gewaehlt (12h → 8h → 4h).
+	 *
 	 * @param array<string, mixed> $input
 	 * @return array<string, mixed>
 	 */
 	public function calculate( array $input ): array {
+		$ctx    = null;
+		$recipe = $this->calculate_once( $input, $ctx );
+		while ( ! $recipe['feasibility']['fits'] && ( $plan = $ctx->sourdough_plan() ) !== null ) {
+			if ( $plan['type'] === 'two_stage' ) {
+				$input['_noTwoStage'] = true;
+			} elseif ( $plan['type'] === 'single' && $plan['minutes'] > 240 ) {
+				$input['_stMaxMinutes'] = $plan['minutes'] - 1;
+			} else {
+				break;
+			}
+			$recipe = $this->calculate_once( $input, $ctx );
+		}
+		return $recipe;
+	}
+
+	/**
+	 * Kleinstes ganzzahliges Zeitbudget (h), bei dem diese Auswahl ins Budget passt; null = keins bis 48h.
+	 *
+	 * @param array<string, mixed> $input
+	 */
+	public function min_budget( array $input ): ?int {
+		for ( $h = self::MIN_BUDGET_H; $h <= self::MAX_BUDGET_H; $h++ ) {
+			$input['timeBudget'] = $h;
+			if ( $this->calculate( $input )['feasibility']['fits'] ) {
+				return $h;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param array<string, mixed> $input
+	 * @return array<string, mixed>
+	 */
+	private function calculate_once( array $input, ?Brotarchitekt_Recipe_Context &$ctx = null ): array {
 		$ctx = new Brotarchitekt_Recipe_Context( $input );
 
 		// 1. Triebmittel ZUERST (time_bucket wird von Flour_Calculator fuer Bruehstueck-Verfuegbarkeit gebraucht)
@@ -46,10 +89,31 @@ class Brotarchitekt_Calculator {
 			'timeline'    => $timeline,
 			'baking'      => $baking->get_instructions( $ctx ),
 			'warnings'    => $this->get_warnings( $ctx ),
+			'feasibility' => self::feasibility( $ctx, $timeline ),
 			'debug'       => array(
 				'input'     => $ctx->get_input_summary(),
 				'decisions' => $ctx->decisions,
 			),
+		);
+	}
+
+	/**
+	 * Passt der Zeitplan ins Budget? Massgeblich ist das Ende des Backens.
+	 *
+	 * @param array<int, array<string, mixed>> $timeline
+	 * @return array{fits: bool, end_hours: float}
+	 */
+	private static function feasibility( Brotarchitekt_Recipe_Context $ctx, array $timeline ): array {
+		$bake_end = 0;
+		foreach ( $timeline as $s ) {
+			if ( $s['label'] === __( 'Backen', 'brotarchitekt' ) ) {
+				$bake_end = $s['time'] + $s['duration'] * 60;
+			}
+		}
+		$budget = (int) $ctx->input['timeBudget'] * 3600;
+		return array(
+			'fits'      => $bake_end <= $budget + self::BUDGET_TOLERANCE_MIN * 60,
+			'end_hours' => round( $bake_end / 3600, 2 ),
 		);
 	}
 
@@ -142,6 +206,9 @@ class Brotarchitekt_Calculator {
 
 		if ( (int) $ctx->input['timeBudget'] < 8 && $ctx->input['leavening'] !== 'yeast' ) {
 			$w[] = __( 'Dein Sauerteig muss bereits einsatzbereit sein.', 'brotarchitekt' );
+		}
+		if ( $ctx->cold_skipped ) {
+			$w[] = __( 'Für eine kalte Gare im Kühlschrank (mind. 6 Stunden) reicht das Zeitbudget nicht – dieses Rezept wird warm geführt. Mit mehr Zeit oder aktivem Sauerteig ist die kalte Gare möglich.', 'brotarchitekt' );
 		}
 		if ( $ctx->rye_share >= 75 ) {
 			$w[] = __( 'Roggenbrot mind. 24 Stunden vor dem Anschneiden ruhen lassen.', 'brotarchitekt' );
