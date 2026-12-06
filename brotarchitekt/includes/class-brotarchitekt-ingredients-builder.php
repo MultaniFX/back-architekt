@@ -37,75 +37,89 @@ class Brotarchitekt_Ingredients_Builder {
 		$water_main = $ctx->water_total;
 		$groups     = array();
 
-		// ── Sauerteig ──
-		$sourdough_flour = 0;
-		$sourdough_water = 0;
-		$st_flour_grain  = null;
-
-		if ( $ctx->sourdough_pct > 0 ) {
-			$st_types       = Brotarchitekt_Data::get_sourdough_types();
-			$st             = $st_types[ $ctx->input['sourdoughType'] ] ?? $st_types['rye'];
-			$st_flour_grain = $st['flour_grain'];
-
-			// Fix 2: ST-% = Mehlanteil im ST als % vom Gesamtmehl
-			$sourdough_flour = round( $ctx->total_flour * ( $ctx->sourdough_pct / 100 ), 0 );
-			$sourdough_water = round( $sourdough_flour * ( ( $st['ta'] - 100 ) / 100 ), 0 );
-			$water_main     -= $sourdough_water;
-
-			$ctx->log( 'Ingredients', 'C.1: Sauerteig', 'ST-Mehl ' . $sourdough_flour . 'g (' . $ctx->sourdough_pct . '% von ' . $ctx->total_flour . 'g), ST-Wasser ' . $sourdough_water . 'g (TA ' . $st['ta'] . '), Hauptwasser -' . $sourdough_water . 'g' );
-
-			$st_total_g = $sourdough_flour + $sourdough_water;
-			$groups['sourdough'] = array(
-				'label' => __( 'Sauerteig', 'brotarchitekt' ),
-				'items' => array(
-					array(
-						'name'    => __( 'Sauerteig (Anstellgut + Mehl + Wasser)', 'brotarchitekt' ),
-						'amount'  => $st_total_g,
-						'unit'    => 'g',
-						'percent' => $this->pct( $st_total_g ),
-					),
-				),
-			);
-		}
-
-		// ── Kochstueck (Tangzhong, Regelwerk E.1) ──
-		$kochstueck_mehl  = 0;
-		$kochstueck_water = 0;
-
+		// ── Kochstueck (Tangzhong, Regelwerk E.1) – vor dem Sauerteig, damit es sein Urkorn-Mehl zuerst bekommt ──
 		if ( $ctx->has_kochstueck ) {
 			$kochstueck_mehl  = round( $ctx->total_flour * 0.04, 0 );
 			$kochstueck_water = $kochstueck_mehl * 5;
 			$water_main      -= $kochstueck_water;
-			$this->subtract_flour_from_ancient( $flour_amounts, $kochstueck_mehl );
+			$taken            = $this->subtract_flour_from_grains( $flour_amounts, array( 'spelt', 'emmer', 'einkorn', 'kamut' ), $kochstueck_mehl );
+			$label            = $this->flour_label( $taken, __( 'Mehl', 'brotarchitekt' ) );
+			$ctx->kochstueck_flour_label = $label;
 
-			$ctx->log( 'Ingredients', 'E.1: Kochstueck', 'Mehl ' . $kochstueck_mehl . 'g (4%), Wasser ' . $kochstueck_water . 'g (1:5), Hauptwasser -' . $kochstueck_water . 'g' );
+			$ctx->log( 'Ingredients', 'E.1: Kochstueck', $label . ' ' . $kochstueck_mehl . 'g (4%), Wasser ' . $kochstueck_water . 'g (1:5), Hauptwasser -' . $kochstueck_water . 'g' );
 
 			$groups['kochstueck'] = array(
 				'label' => __( 'Kochstück (Tangzhong)', 'brotarchitekt' ),
 				'items' => array(
-					array( 'name' => __( 'Mehl', 'brotarchitekt' ), 'amount' => $kochstueck_mehl, 'unit' => 'g', 'percent' => $this->pct( $kochstueck_mehl ) ),
+					array( 'name' => $label, 'amount' => $kochstueck_mehl, 'unit' => 'g', 'percent' => $this->pct( $kochstueck_mehl ) ),
 					array( 'name' => __( 'Wasser', 'brotarchitekt' ), 'amount' => $kochstueck_water, 'unit' => 'g', 'percent' => $this->pct( $kochstueck_water ) ),
 				),
 			);
 		}
 
-		// ST-Mehl vom passenden Getreide abziehen
-		if ( $sourdough_flour > 0 && $st_flour_grain !== null ) {
-			$subtracted = $this->subtract_flour_from_grain( $flour_amounts, $st_flour_grain, $sourdough_flour );
-			if ( $subtracted < $sourdough_flour && ! empty( $flour_amounts ) ) {
-				$remaining = $sourdough_flour - $subtracted;
-				foreach ( array_keys( $flour_amounts ) as $id ) {
-					if ( $remaining <= 0 ) {
-						break;
-					}
-					$take = min( $remaining, (float) $flour_amounts[ $id ] );
-					$flour_amounts[ $id ] -= $take;
-					$remaining -= $take;
-					if ( $flour_amounts[ $id ] <= 0 ) {
-						unset( $flour_amounts[ $id ] );
-					}
-				}
+		// ── Sauerteig ──
+		$plan = $ctx->sourdough_plan();
+		if ( $plan !== null ) {
+			$st_types = Brotarchitekt_Data::get_sourdough_types();
+			$st       = $st_types[ $ctx->input['sourdoughType'] ] ?? $st_types['rye'];
+			$st_flour = round( $ctx->total_flour * ( $ctx->sourdough_pct / 100 ), 0 );
+
+			// C.1: ST-Mehl kommt aus dem passenden Getreide; fehlt es im Rezept, zaehlt es als
+			// zusaetzliches Mehl dieser Sorte und wird bei den anderen Mehlen abgezogen.
+			$taken   = $this->subtract_flour_from_grains( $flour_amounts, array( $st['flour_grain'] ), $st_flour );
+			$missing = $st_flour - array_sum( $taken );
+			$label   = $this->flour_label( $taken, '' );
+			if ( $missing > 0 ) {
+				$this->subtract_flour_from_grains( $flour_amounts, null, $missing );
+				$default = Brotarchitekt_Data::get_flour_label( $st['flour_grain'] . '_' . self::DEFAULT_TYPE[ $st['flour_grain'] ] );
+				$label   = $label === '' ? $default : $label . ', ' . $default;
 			}
+			$ctx->sourdough_flour_label = $label;
+			/* translators: %s: Sauerteig-Typ */
+			$asg = sprintf( __( 'Anstellgut (%s)', 'brotarchitekt' ), $st['name'] );
+			/* translators: %d: Stufe */
+			$stage = fn( $n ) => sprintf( __( 'Stufe %d: ', 'brotarchitekt' ), $n );
+
+			if ( $plan['type'] === 'ready' ) {
+				$st_water = round( $st_flour * ( ( $st['ta'] - 100 ) / 100 ), 0 );
+				$items    = array(
+					array(
+						/* translators: 1: ST-Typ, 2: Mehl g, 3: Mehlsorte, 4: Wasser g */
+						'name'    => sprintf( __( 'Aktiver %1$s (darin %2$d g %3$s + %4$d g Wasser)', 'brotarchitekt' ), $st['name'], $st_flour, $label, $st_water ),
+						'amount'  => $st_flour + $st_water,
+						'unit'    => 'g',
+						'percent' => $this->pct( $st_flour + $st_water ),
+					),
+				);
+			} elseif ( $plan['type'] === 'two_stage' ) {
+				// C.3: Stufe 2 = ST1 : Mehl : Wasser 1 : 1 : 1,2 → Stufe 1 traegt ein Drittel des Mehls.
+				$f1       = round( $st_flour / 3, 0 );
+				$w1       = $f1;
+				$a1       = round( $f1 / 10, 0 );
+				$f2       = $st_flour - $f1;
+				$w2       = round( $f2 * 1.2, 0 );
+				$st_water = $w1 + $w2;
+				$water    = __( 'Wasser', 'brotarchitekt' );
+				$items    = array(
+					array( 'name' => $stage( 1 ) . $asg, 'amount' => $a1, 'unit' => 'g', 'percent' => $this->pct( $a1 ) ),
+					array( 'name' => $stage( 1 ) . $label, 'amount' => $f1, 'unit' => 'g', 'percent' => $this->pct( $f1 ) ),
+					array( 'name' => $stage( 1 ) . $water, 'amount' => $w1, 'unit' => 'g', 'percent' => $this->pct( $w1 ) ),
+					array( 'name' => $stage( 2 ) . $label, 'amount' => $f2, 'unit' => 'g', 'percent' => $this->pct( $f2 ) ),
+					array( 'name' => $stage( 2 ) . $water, 'amount' => $w2, 'unit' => 'g', 'percent' => $this->pct( $w2 ) ),
+				);
+			} else {
+				list( $ra, $rm, $rw ) = $plan['ratio'];
+				$a        = round( $st_flour * $ra / $rm, 0 );
+				$st_water = round( $st_flour * $rw / $rm, 0 );
+				$items    = array(
+					array( 'name' => $asg, 'amount' => $a, 'unit' => 'g', 'percent' => $this->pct( $a ) ),
+					array( 'name' => $label, 'amount' => $st_flour, 'unit' => 'g', 'percent' => $this->pct( $st_flour ) ),
+					array( 'name' => __( 'Wasser', 'brotarchitekt' ), 'amount' => $st_water, 'unit' => 'g', 'percent' => $this->pct( $st_water ) ),
+				);
+			}
+			$water_main -= $st_water;
+			$ctx->log( 'Ingredients', 'C.1: Sauerteig', 'ST-Mehl ' . $st_flour . 'g ' . $label . ' (' . $ctx->sourdough_pct . '% von ' . $ctx->total_flour . 'g), ST-Wasser ' . $st_water . 'g, Hauptwasser -' . $st_water . 'g' );
+			$groups['sourdough'] = array( 'label' => __( 'Sauerteig', 'brotarchitekt' ), 'items' => $items );
 		}
 
 		// ── Extras / Bruehstueck (Regelwerk E.2-E.5) ──
@@ -146,7 +160,14 @@ class Brotarchitekt_Ingredients_Builder {
 
 		$groups['main'] = array( 'label' => __( 'Hauptteig', 'brotarchitekt' ), 'items' => $main_items );
 
-		return $groups;
+		// Feste Reihenfolge: Sauerteig, Kochstueck, Bruehstueck, Hauptteig
+		$ordered = array();
+		foreach ( array( 'sourdough', 'kochstueck', 'bruehstueck', 'main' ) as $k ) {
+			if ( isset( $groups[ $k ] ) ) {
+				$ordered[ $k ] = $groups[ $k ];
+			}
+		}
+		return $ordered;
 	}
 
 	/**
@@ -279,7 +300,7 @@ class Brotarchitekt_Ingredients_Builder {
 					$items[] = array( 'name' => $e['name'] . __( ' (trocken einarbeiten)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
 				} else {
 					// TA-Extras: mit Mehl einarbeiten + gleiche Menge Wasser extra
-					$water_main += $amount;
+					// E.4: gleiche Menge Wasser extra – steht als eigene Zeile, NICHT zusaetzlich im Hauptteig-Wasser.
 					$items[] = array( 'name' => $e['name'] . __( ' (mit Mehl einarbeiten)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
 					$items[] = array( 'name' => __( 'Wasser (extra)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
 				}
@@ -306,43 +327,42 @@ class Brotarchitekt_Ingredients_Builder {
 	}
 
 	/** Mehlmenge von einem bestimmten Getreide abziehen. */
-	private function subtract_flour_from_grain( array &$flour_amounts, string $grain, float $amount ): float {
+	private const DEFAULT_TYPE = array( 'rye' => '1150', 'wheat' => '1050', 'spelt' => '630' );
+
+	/**
+	 * Zieht Mehl von den Mehlen der angegebenen Getreide ab (null = von allen).
+	 *
+	 * @return array<string,float> abgezogene Menge je Mehl-ID
+	 */
+	private function subtract_flour_from_grains( array &$flour_amounts, ?array $grains, float $amount ): array {
 		$remaining = $amount;
+		$taken     = array();
 		foreach ( array_keys( $flour_amounts ) as $id ) {
 			if ( $remaining <= 0 ) {
 				break;
 			}
-			if ( explode( '_', $id, 2 )[0] !== $grain ) {
+			if ( $grains !== null && ! in_array( explode( '_', $id, 2 )[0], $grains, true ) ) {
 				continue;
 			}
 			$take = min( $remaining, (float) $flour_amounts[ $id ] );
+			if ( $take <= 0 ) {
+				continue;
+			}
 			$flour_amounts[ $id ] -= $take;
-			$remaining -= $take;
+			$remaining            -= $take;
+			$taken[ $id ]          = $take;
 			if ( $flour_amounts[ $id ] <= 0 ) {
 				unset( $flour_amounts[ $id ] );
 			}
 		}
-		return $amount - $remaining;
+		return $taken;
 	}
 
-	/** Mehlmenge von Dinkel/Urkorn abziehen (fuer Kochstueck). */
-	private function subtract_flour_from_ancient( array &$flour_amounts, float $amount ): void {
-		$ancient   = array( 'spelt', 'emmer', 'einkorn', 'kamut' );
-		$remaining = $amount;
-
-		foreach ( array_keys( $flour_amounts ) as $id ) {
-			if ( $remaining <= 0 ) {
-				break;
-			}
-			if ( ! in_array( explode( '_', $id, 2 )[0], $ancient, true ) ) {
-				continue;
-			}
-			$take = min( $remaining, (float) $flour_amounts[ $id ] );
-			$flour_amounts[ $id ] -= $take;
-			$remaining -= $take;
-			if ( $flour_amounts[ $id ] <= 0 ) {
-				unset( $flour_amounts[ $id ] );
-			}
+	/** Lesbarer Name der verwendeten Mehle, z. B. "Roggen 1150" oder "Dinkel 630 + Emmer 812". */
+	private function flour_label( array $taken, string $fallback ): string {
+		if ( empty( $taken ) ) {
+			return $fallback;
 		}
+		return implode( ' + ', array_map( fn( $id ) => Brotarchitekt_Data::get_flour_label( $id ), array_keys( $taken ) ) );
 	}
 }

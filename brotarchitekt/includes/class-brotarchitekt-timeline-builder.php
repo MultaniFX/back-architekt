@@ -27,6 +27,9 @@ class Brotarchitekt_Timeline_Builder {
 	/** Aktuelle Uhrzeit (Unix-Timestamp, wird fortgeschrieben) */
 	private int $t;
 
+	/** Zeitpunkt, an dem der Teig gemischt wird (Anspringzeit zaehlt ab hier). */
+	private int $dough_start = 0;
+
 	/**
 	 * @return list<array{time: int, label: string, duration: int, desc: string, time_formatted: string, duration_formatted: string}>
 	 */
@@ -36,17 +39,17 @@ class Brotarchitekt_Timeline_Builder {
 		$this->steps  = array();
 		$this->t      = 0; // Relative Zeit: Start bei 0:00
 
-		$leavening     = $ctx->input['leavening'];
 		$from_fridge   = ! empty( $ctx->input['bakeFromFridge'] );
 		$time_budget_h = (int) $ctx->input['timeBudget'];
 
-		$ctx->log( 'Timeline', 'Zeitbudget', $time_budget_h . 'h gesamt (inkl. ST-Vorbereitung)' );
+		$ctx->log( 'Timeline', 'Zeitbudget', $time_budget_h . 'h gesamt (inkl. ST-Vorbereitung, ohne Vorstufen mit Minuszeit)' );
 
 		// ── Phase 1: Vorbereitungen (ST, Bruehstueck, Kochstueck) ──
-		$this->add_sourdough_steps();
-		$this->add_parallel_steps();
+		$has_st_step = $this->add_sourdough_steps();
+		$this->add_pre_doughs( $has_st_step );
 
 		// ── Phase 2: Teigherstellung ──
+		$this->dough_start = $this->t;
 		$this->add_fermentolyse();
 		$this->add_kneading();
 		$sf_minutes = $this->add_stretch_fold();
@@ -59,7 +62,7 @@ class Brotarchitekt_Timeline_Builder {
 
 		if ( $ctx->uses_fridge && ! $from_fridge ) {
 			$ctx->log( 'Timeline', 'F.6: Gaervariante', 'Kalte Stockgare (Normal) — uses_fridge=true, bakeFromFridge=false' );
-			$this->build_cold_stock( $stockgare_total, $sf_minutes, $time_budget_h );
+			$this->build_cold_stock( $time_budget_h );
 		} elseif ( $ctx->uses_fridge && $from_fridge ) {
 			$ctx->log( 'Timeline', 'F.6: Gaervariante', 'Kalte Stueckgare (Direkt) — uses_fridge=true, bakeFromFridge=true' );
 			$this->build_cold_proof( $stockgare_total, $sf_minutes, $time_budget_h );
@@ -73,12 +76,8 @@ class Brotarchitekt_Timeline_Builder {
 
 		// Zeitformatierung
 		foreach ( $this->steps as &$s ) {
-			$elapsed_h               = floor( $s['time'] / 3600 );
-			$elapsed_m               = floor( ( $s['time'] % 3600 ) / 60 );
-			$s['time_formatted']     = sprintf( '%d:%02d', $elapsed_h, $elapsed_m );
-			$s['duration_formatted'] = $s['duration'] >= 60
-				? ( floor( $s['duration'] / 60 ) . ' h ' . ( $s['duration'] % 60 ? $s['duration'] % 60 . ' min' : '' ) )
-				: ( $s['duration'] . ' min' );
+			$s['time_formatted']     = self::format_clock( (int) $s['time'] );
+			$s['duration_formatted'] = self::format_duration( (int) $s['duration'] );
 		}
 		unset( $s );
 
@@ -89,132 +88,117 @@ class Brotarchitekt_Timeline_Builder {
 	// Phase 1: Vorbereitungen
 	// ══════════════════════════════════════════════════
 
-	/** ST-Auffrischung (wenn noetig) + ST ansetzen. */
-	private function add_sourdough_steps(): void {
+	/** Uhrzeit relativ zum Start, auch negativ (Vorstufen vor 0:00). */
+	public static function format_clock( int $sec ): string {
+		$sign = $sec < 0 ? '-' : '';
+		$min  = intdiv( abs( $sec ), 60 );
+		return sprintf( '%s%d:%02d', $sign, intdiv( $min, 60 ), $min % 60 );
+	}
+
+	public static function format_duration( int $min ): string {
+		if ( $min < 60 ) {
+			return $min . ' min';
+		}
+		return intdiv( $min, 60 ) . ' h' . ( $min % 60 ? ' ' . ( $min % 60 ) . ' min' : '' );
+	}
+
+	/**
+	 * Sauerteig-Schritt (Regelwerk C.2/C.3/C.4/C.6).
+	 *
+	 * @return bool true, wenn ein Sauerteig-Schritt Zeit braucht (nicht aktiv).
+	 */
+	private function add_sourdough_steps(): bool {
 		$ctx           = $this->ctx;
-		$leavening     = $ctx->input['leavening'];
-		$st_ready      = $ctx->input['sourdoughReady'] === 'yes';
+		$plan          = $ctx->sourdough_plan();
 		$time_budget_h = (int) $ctx->input['timeBudget'];
 
-		if ( $leavening === 'yeast' ) {
-			return;
+		if ( $plan === null ) {
+			return false;
 		}
-
-		// C.6: ST bereits fertig → Auffrischung UND Ansetzen entfallen
-		if ( $st_ready ) {
+		if ( $plan['type'] === 'ready' ) {
 			$ctx->log( 'Timeline', 'C.6: ST bereit', 'Auffrischung + Ansetzen entfallen' );
-			return;
+			return false;
 		}
 
 		// Inaktiver Sauerteig wird EINMAL aufgefrischt; diese Auffrischung ist zugleich
-		// der Sauerteig fuer den Teig. Dauer und Verhaeltnis nach Zeitfenster (C.2, C.4, C.6).
-		$is_lm = $ctx->input['sourdoughType'] === 'lievito_madre';
-
-		// C.3: Zweistufiger Roggensauer nur bei 24h-Roggenbroten.
-		if ( $time_budget_h >= 24 && $ctx->input['sourdoughType'] === 'rye' && $ctx->rye_share > 50 ) {
+		// der Sauerteig fuer den Teig. Zweistufig nur nach C.3.
+		$flour = $ctx->sourdough_flour_label;
+		if ( $plan['type'] === 'two_stage' ) {
 			$this->step(
 				__( 'Sauerteig Stufe 1', 'brotarchitekt' ),
 				960,
-				__( 'Anstellgut mit Mehl und Wasser im Verhältnis 1:10:10 mischen (z. B. 10 g Anstellgut + 100 g Mehl + 100 g Wasser). 16 Stunden bei 23–24 °C reifen lassen.', 'brotarchitekt' )
+				/* translators: %s: Mehlsorte */
+				sprintf( __( 'Anstellgut mit Mehl und Wasser im Verhältnis 1:10:10 mischen (Mengen siehe Zutaten, Mehl: %s). 16 Stunden bei 23–24 °C reifen lassen.', 'brotarchitekt' ), $flour )
 			);
 			$this->step(
 				__( 'Sauerteig Stufe 2', 'brotarchitekt' ),
 				240,
-				__( 'Sauerteig aus Stufe 1 mit Mehl und Wasser im Verhältnis 1:1:1,2 mischen (z. B. 200 g Stufe 1 + 200 g Mehl + 240 g Wasser). 4 Stunden bei 20–21 °C reifen lassen.', 'brotarchitekt' ),
+				/* translators: %s: Mehlsorte */
+				sprintf( __( 'Sauerteig aus Stufe 1 mit Mehl und Wasser im Verhältnis 1:1:1,2 mischen (Mengen siehe Zutaten, Mehl: %s). 4 Stunden bei 20–21 °C reifen lassen.', 'brotarchitekt' ), $flour ),
 				false // parallele Steps folgen
 			);
 			$ctx->log( 'Timeline', 'C.3: Zweistufiger Roggensauer', 'Stufe 1 16h (1:10:10) + Stufe 2 4h (1:1:1,2)' );
-			return;
+			return true;
 		}
 
-		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
-		if ( $time_budget_h >= 16 ) {
-			$st_duration = 720;
-			$ratio       = $is_lm ? '1:10:5' : '1:10:10';
-		} elseif ( $time_budget_h >= 12 ) {
-			$st_duration = 480;
-			$ratio       = $is_lm ? '1:5:2,5' : '1:5:5';
-		} else {
-			// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
-			$st_duration = 240;
-			$ratio       = $is_lm ? '1:2:1' : '1:3:3';
-		}
-		$hours = intdiv( $st_duration, 60 );
-
+		$ratio = Brotarchitekt_Recipe_Context::ratio_label( $plan['ratio'] );
+		$hours = intdiv( $plan['minutes'], 60 );
 		$this->step(
 			__( 'Sauerteig ansetzen', 'brotarchitekt' ),
-			$st_duration,
+			$plan['minutes'],
 			sprintf(
-				/* translators: 1: Verhaeltnis Anstellgut:Mehl:Wasser, 2: Stunden */
-				__( 'Anstellgut mit Mehl und Wasser im Verhältnis %1$s (Anstellgut:Mehl:Wasser) mischen und ca. %2$d Stunden bei 23–24 °C reifen lassen, bis er deutlich aufgegangen ist. Das ist der Sauerteig für den Teig.', 'brotarchitekt' ),
+				/* translators: 1: Mehlsorte, 2: Verhaeltnis Anstellgut:Mehl:Wasser, 3: Stunden */
+				__( 'Anstellgut mit %1$s und Wasser im Verhältnis %2$s (Anstellgut:Mehl:Wasser) mischen und ca. %3$d Stunden bei 23–24 °C reifen lassen, bis er deutlich aufgegangen ist. Das ist der Sauerteig für den Teig.', 'brotarchitekt' ),
+				$flour,
 				$ratio,
 				$hours
 			),
 			false // Zeit NICHT vorruecken — parallele Steps folgen
 		);
 		$ctx->log( 'Timeline', 'C.6: ST-Auffrischung', $time_budget_h . 'h → eine Stufe ' . $ratio . ', ' . $hours . 'h' );
+		return true;
 	}
 
-	/** Bruehstueck + Kochstueck (parallel zum ST oder eigener Schritt). */
-	private function add_parallel_steps(): void {
-		$ctx       = $this->ctx;
-		$leavening = $ctx->input['leavening'];
-		$extras    = (array) $ctx->input['extras'];
-
-		// ST-Schritt existiert nur wenn Sauerteig UND nicht ready
-		$has_st_step = $leavening !== 'yeast'
-		               && $ctx->input['sourdoughReady'] !== 'yes';
-
-		$has_vorteig = false;
-
-		// Bruehstueck
-		if ( ! empty( $extras ) && $ctx->bruehstueck_available ) {
-			$has_vorteig = true;
-			if ( $has_st_step ) {
-				$this->step_parallel(
-					__( 'Brühstück ansetzen', 'brotarchitekt' ),
-					120,
-					__( 'Extras mit kochendem Wasser übergießen, quellen und abkühlen lassen (mind. 2 Stunden).', 'brotarchitekt' )
-				);
-			} else {
-				$this->step(
-					__( 'Brühstück ansetzen', 'brotarchitekt' ),
-					120,
-					__( 'Extras mit kochendem Wasser übergießen, quellen und abkühlen lassen (mind. 2 Stunden).', 'brotarchitekt' )
-				);
-			}
+	/**
+	 * Bruehstueck und Kochstueck werden immer zusammen angesetzt.
+	 * Mit Sauerteig-Schritt laufen sie parallel dazu. Ohne Sauerteig bekommen sie eine
+	 * Minuszeit (-2:00): sie stehen vor dem eigentlichen Start und zaehlen nicht zum Zeitbudget.
+	 */
+	private function add_pre_doughs( bool $has_st_step ): void {
+		$ctx   = $this->ctx;
+		$items = array();
+		if ( ! empty( $ctx->input['extras'] ) && $ctx->bruehstueck_available ) {
+			$items[] = array(
+				__( 'Brühstück ansetzen', 'brotarchitekt' ),
+				__( 'Extras mit kochendem Wasser übergießen, quellen und abkühlen lassen (mind. 2 Stunden).', 'brotarchitekt' ),
+			);
 		}
-
-		// Kochstueck
 		if ( $ctx->has_kochstueck ) {
-			if ( $has_st_step ) {
-				$this->step_parallel(
-					__( 'Kochstück zubereiten (Tangzhong)', 'brotarchitekt' ),
-					120,
-					__( 'Mehl und Wasser im Topf unter Rühren auf 65°C erhitzen bis die Masse puddingartig eindickt. Abkühlen lassen (mind. 2 Stunden gesamt).', 'brotarchitekt' )
-				);
-			} elseif ( ! $has_vorteig ) {
-				// Nur Kochstueck, kein Bruehstueck → eigener Schritt
-				$this->step(
-					__( 'Kochstück zubereiten (Tangzhong)', 'brotarchitekt' ),
-					120,
-					__( 'Mehl und Wasser im Topf unter Rühren auf 65°C erhitzen bis die Masse puddingartig eindickt. Abkühlen lassen (mind. 2 Stunden gesamt).', 'brotarchitekt' )
-				);
-			} else {
-				// Beides vorhanden, Bruehstueck-Schritt hat schon 120 min, Kochstueck parallel dazu
-				$this->step_parallel(
-					__( 'Kochstück zubereiten (Tangzhong)', 'brotarchitekt' ),
-					120,
-					__( 'Mehl und Wasser im Topf unter Rühren auf 65°C erhitzen bis die Masse puddingartig eindickt. Abkühlen lassen (mind. 2 Stunden gesamt).', 'brotarchitekt' )
-				);
-			}
-			$has_vorteig = true;
+			$items[] = array(
+				__( 'Kochstück zubereiten (Tangzhong)', 'brotarchitekt' ),
+				/* translators: %s: Mehlsorte */
+				sprintf( __( '%s und Wasser im Topf unter Rühren auf 65°C erhitzen bis die Masse puddingartig eindickt. Abkühlen lassen (mind. 2 Stunden gesamt).', 'brotarchitekt' ), $ctx->kochstueck_flour_label ),
+			);
+		}
+		if ( empty( $items ) ) {
+			return;
 		}
 
-		// Vorbereitungszeit vorruecken
 		if ( $has_st_step ) {
+			foreach ( $items as $item ) {
+				$this->step_parallel( $item[0], 120, $item[1] );
+			}
 			$this->advance_past_parallel();
+			return;
 		}
+
+		$saved_t = $this->t;
+		$this->t = -120 * 60;
+		foreach ( $items as $item ) {
+			$this->step_parallel( $item[0], 120, $item[1] . ' ' . __( 'Kann mindestens 2 Stunden, aber auch bis zu 12 Stunden vorher zubereitet werden (z. B. am Vorabend).', 'brotarchitekt' ) );
+		}
+		$this->t = $saved_t;
+		$ctx->log( 'Timeline', 'E: Vorstufen', 'Kein Sauerteig-Schritt → Brueh-/Kochstueck bei -2:00 (2-12h vorher moeglich)' );
 	}
 
 	/** Fermentolyse (Fix 3: nur bei Dinkel/Urkorn >= 60% oder Vollkorn >= 60%). */
@@ -223,7 +207,7 @@ class Brotarchitekt_Timeline_Builder {
 			return;
 		}
 		$this->step(
-			__( 'Fermentolyse (15 min)', 'brotarchitekt' ),
+			__( 'Fermentolyse', 'brotarchitekt' ),
 			15,
 			__( 'Mehl und Wasser mit Triebmittel grob vermischen. Noch kein Salz! 15 Minuten ruhen lassen.', 'brotarchitekt' )
 		);
@@ -324,66 +308,54 @@ class Brotarchitekt_Timeline_Builder {
 	 *
 	 * Regelwerk F.4 (Kalte Stockgare) + F.6 (Kuehlschrank-Logik)
 	 */
-	private function build_cold_stock( int $stockgare_total, int $sf_minutes, int $time_budget_h ): void {
+	/** Kalte Gare: mindestens 6 h, Rest aus dem Zeitbudget. */
+	private const COLD_MIN_H = 6;
+
+	private function build_cold_stock( int $time_budget_h ): void {
 		$ctx = $this->ctx;
 
 		// ── Rückwärtsrechnung: verfügbare Zeit für kalte Stockgare ──
-		$elapsed_min    = (int) ( $this->t / 60 );
 		$formen_min     = 10;
 		$akklim_min     = 30;  // Akklimatisierung nach Kühlschrank
-		$stueckgare_min = 120; // mind. 2h Stückgare nach Kälte
-		$preheat_min    = $this->baking->get_preheat( $ctx );
+		$stueckgare_min = 120; // mind. 2h Stückgare nach Kälte, Vorheizen läuft parallel
 		$bake_min       = $this->baking->get_duration( $ctx );
-
-		// Vorheizen läuft parallel zur Stückgare → nur Überhang zählt
-		$preheat_extra  = max( 0, $preheat_min - $stueckgare_min );
-
-		// Anspringzeit hängt von Kaltdauer ab → erst grob schätzen, dann iterieren
 		$budget_min     = $time_budget_h * 60;
-		$fixed_after    = $formen_min + $akklim_min + $stueckgare_min + $preheat_extra + $bake_min;
+		$fixed_after    = $formen_min + $akklim_min + $stueckgare_min + $bake_min;
 
-		// Erst Anspringzeit ohne S&F-Abzug für Kaltzeit-Schätzung
-		$cold_estimate  = $budget_min - $elapsed_min - $fixed_after - 120; // 120 min Anspring-Schätzung
-		$cold_hours_raw = max( 8, (int) floor( $cold_estimate / 60 ) );
+		// Anspringzeit zaehlt ab Teigbeginn: Fermentolyse, Kneten und Stretch & Fold sind schon enthalten.
+		$since_dough_min = intdiv( $this->t - $this->dough_start, 60 );
+		$elapsed_min     = intdiv( $this->t, 60 );
+		$cold_estimate_h = intdiv( $budget_min - $elapsed_min - $fixed_after - 120, 60 );
+		$anspring_min    = $this->compute_anspringzeit( $time_budget_h, max( self::COLD_MIN_H, $cold_estimate_h ) );
+		$anspring_rest   = max( 0, $anspring_min - $since_dough_min );
 
-		$anspring_min   = $this->compute_anspringzeit( $time_budget_h, $cold_hours_raw );
-		$anspring_rest  = max( 0, $anspring_min - $sf_minutes );
-
-		// Verfügbar für kalte Stockgare = Budget − bisherige Zeit − Anspringen − feste Schritte danach
 		$available_for_cold = $budget_min - $elapsed_min - $anspring_rest - $fixed_after;
-		$cold_hours         = max( 8, (int) floor( $available_for_cold / 60 ) );
+		$cold_hours         = max( self::COLD_MIN_H, intdiv( $available_for_cold, 60 ) );
 
-		$ctx->log( 'Timeline', 'F.6: Kalte Stockgare (Rückwärtsrechnung)',
-			'Budget ' . $budget_min . ' min − bisher ' . $elapsed_min . ' min − Anspringen ' . $anspring_rest
-			. ' min − Formen ' . $formen_min . ' min − Akklim. ' . $akklim_min . ' min − Stückgare ' . $stueckgare_min
-			. ' min (Vorheizen ' . $preheat_min . ' min parallel) − Backen ' . $bake_min . ' min = '
-			. $available_for_cold . ' min verfügbar → ' . $cold_hours . 'h kalte Stockgare'
-		);
+		$ctx->log( 'Timeline', 'F.6: Anspringzeit', $anspring_min . ' min ab Teigbeginn, davon ' . $since_dough_min . ' min Kneten/S&F → Rest ' . $anspring_rest . ' min' );
+		$ctx->log( 'Timeline', 'F.6: Kalte Stockgare', floor( $available_for_cold / 60 ) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)' );
 
-		// Anspringzeit (warm, vor dem Kühlschrank)
 		if ( $anspring_rest > 0 ) {
 			$this->step(
 				__( 'Anspringzeit (warm)', 'brotarchitekt' ),
 				$anspring_rest,
-				__( 'Teig abgedeckt bei Raumtemperatur anspringen lassen, bevor er in den Kühlschrank kommt.', 'brotarchitekt' )
+				__( 'Teig abgedeckt bei Raumtemperatur anspringen lassen, bevor er in den Kühlschrank kommt. Die Anspringzeit zählt ab dem Kneten – Kneten und Stretch & Fold sind schon eingerechnet.', 'brotarchitekt' )
 			);
 		}
 
-		// Kalte Stockgare
 		$this->step(
 			__( 'Stockgare im Kühlschrank', 'brotarchitekt' ),
 			$cold_hours * 60,
-			sprintf( __( 'Teig abgedeckt %d Stunden im Kühlschrank (4–5°C) gehen lassen.', 'brotarchitekt' ), $cold_hours )
+			/* translators: %d: Stunden */
+			sprintf( __( 'Teig abgedeckt %d Stunden im Kühlschrank (4–5°C) gehen lassen.', 'brotarchitekt' ), $cold_hours ) . $this->cold_hint( $cold_hours )
 		);
 
-		// Akklimatisierung (nach Kühlschrank, vor Formen)
 		$this->step(
 			__( 'Akklimatisieren', 'brotarchitekt' ),
 			$akklim_min,
 			__( 'Teig aus dem Kühlschrank nehmen und 30 Minuten bei Raumtemperatur akklimatisieren lassen.', 'brotarchitekt' )
 		);
 
-		// Formen
 		$this->add_forming();
 
 		// Warme Stückgare (mind. 2h nach Kälte, Regelwerk F.5)
@@ -395,14 +367,12 @@ class Brotarchitekt_Timeline_Builder {
 	}
 
 	/**
-	 * Variante 3: Direkt aus Kuehlschrank, "Direkt" (Fix 10).
+	 * Variante 3: Direkt aus Kuehlschrank.
 	 *
-	 * Ablauf: [S&F] → Warme Stockgare → Formen → Kalte Stueckgare (mind. 8h) → Direkt backen
-	 *
-	 * Regelwerk F.5 (Kalte Stueckgare) + F.6
+	 * Ablauf: [S&F] → Warme Stockgare → Formen → Kalte Stueckgare (Restbudget, mind. 6h) → Direkt backen
 	 */
 	private function build_cold_proof( int $stockgare_total, int $sf_minutes, int $time_budget_h ): void {
-		// Warme Stockgare (normal berechnet, Fix 8: S&F-Zeit abziehen)
+		$ctx  = $this->ctx;
 		$rest = max( 0, $stockgare_total - $sf_minutes );
 		if ( $rest > 0 ) {
 			$this->step(
@@ -412,20 +382,31 @@ class Brotarchitekt_Timeline_Builder {
 			);
 		}
 
-		// Formen
 		$this->step(
 			__( 'Formen', 'brotarchitekt' ),
 			10,
 			__( 'Teig zur Mitte falten, umdrehen, zu Kugel formen. In bemehltes Gärkörbchen legen.', 'brotarchitekt' )
 		);
 
-		// Kalte Stueckgare
-		$cold_hours = max( 8, $time_budget_h - 6 );
+		// Restbudget bis zum Backen; vorgeheizt wird waehrend der letzten Minuten im Kuehlschrank.
+		$bake_min   = $this->baking->get_duration( $ctx );
+		$available  = $time_budget_h * 60 - intdiv( $this->t, 60 ) - $bake_min;
+		$cold_hours = max( self::COLD_MIN_H, intdiv( $available, 60 ) );
+		$ctx->log( 'Timeline', 'F.6: Kalte Stueckgare', floor( $available / 60 ) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)' );
+
 		$this->step(
 			__( 'Stückgare im Kühlschrank', 'brotarchitekt' ),
 			$cold_hours * 60,
-			sprintf( __( 'Geformtes Brot abgedeckt mind. %d Stunden im Kühlschrank lassen. Direkt aus dem Kühlschrank backen.', 'brotarchitekt' ), $cold_hours )
+			/* translators: %d: Stunden */
+			sprintf( __( 'Geformtes Brot abgedeckt %d Stunden im Kühlschrank lassen. Direkt aus dem Kühlschrank backen.', 'brotarchitekt' ), $cold_hours ) . $this->cold_hint( $cold_hours )
 		);
+	}
+
+	/** Hinweis bei kurzer kalter Gare: Uebernacht mit 8-10 h ist ebenso gut. */
+	private function cold_hint( int $cold_hours ): string {
+		return $cold_hours < 10
+			? ' ' . __( 'Hinweis: Für eine Übernachtgare sind auch 8 Stunden kein Problem, die kalte Gare kann auf bis zu 10 Stunden verlängert werden.', 'brotarchitekt' )
+			: '';
 	}
 
 	// ══════════════════════════════════════════════════
@@ -438,9 +419,20 @@ class Brotarchitekt_Timeline_Builder {
 		// Ofen vorheizen — startet WÄHREND der Stückgare, so dass er fertig ist wenn gebacken wird
 		$preheat = $this->baking->get_preheat( $ctx );
 		$preheat_start = max( 0, $this->t - $preheat * 60 );
-		$preheat_desc = $ctx->input['backMethod'] === 'pot'
-			? __( 'Topf mit im Ofen mit aufheizen (30–45 Min).', 'brotarchitekt' )
-			: __( 'Pizzastein/Backstahl 45–60 Min vorheizen.', 'brotarchitekt' );
+		$method        = $ctx->input['backMethod'];
+		if ( $method === 'pot' ) {
+			/* translators: %d: Minuten */
+			$preheat_desc = sprintf( __( 'Topf mit Deckel im Ofen mit aufheizen (%d Min).', 'brotarchitekt' ), $preheat );
+		} elseif ( $method === 'tray' ) {
+			/* translators: %d: Minuten */
+			$preheat_desc = sprintf( __( 'Backblech im Ofen vorheizen (%d Min).', 'brotarchitekt' ), $preheat );
+		} elseif ( $method === 'steel' ) {
+			/* translators: %d: Minuten */
+			$preheat_desc = sprintf( __( 'Backstahl im Ofen vorheizen (%d Min).', 'brotarchitekt' ), $preheat );
+		} else {
+			/* translators: %d: Minuten */
+			$preheat_desc = sprintf( __( 'Backstein im Ofen vorheizen (%d Min).', 'brotarchitekt' ), $preheat );
+		}
 
 		$this->steps[] = array(
 			'time'     => $preheat_start,

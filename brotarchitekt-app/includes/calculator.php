@@ -16,8 +16,8 @@ class Calculator {
 
 		return array(
 			'name'        => $this->get_recipe_name($ctx),
-			'meta'        => $this->get_recipe_meta($ctx, $ingredients_builder),
-			'teaser'      => $this->get_recipe_teaser($ctx, $ingredients_builder),
+			'meta'        => $this->get_recipe_meta($ctx, $ingredients),
+			'teaser'      => array('ta' => $ctx->ta, 'weight' => self::dough_weight($ingredients)),
 			'ingredients' => $ingredients,
 			'timeline'    => $timeline,
 			'baking'      => $baking->get_instructions($ctx),
@@ -61,7 +61,14 @@ class Calculator {
 		return $name;
 	}
 
-	private function get_recipe_meta(RecipeContext $ctx, IngredientsBuilder $ib): array {
+	/** Teiggewicht = Summe aller Zutaten. */
+	private static function dough_weight(array $ingredients): int {
+		$sum = 0.0;
+		foreach ($ingredients as $g) foreach ($g['items'] as $it) $sum += (float) $it['amount'];
+		return (int) round($sum);
+	}
+
+	private function get_recipe_meta(RecipeContext $ctx, array $ingredients): array {
 		$back_labels = array(
 			'pot'   => Lang::get('method_pot_short'),
 			'stone' => Lang::get('method_stone_short'),
@@ -74,14 +81,7 @@ class Calculator {
 			'time'   => $ctx->input['timeBudget'] . ' h',
 			'back'   => $back_labels[$back] ?? $back,
 			'ta'     => $ctx->ta,
-			'weight' => round($ctx->total_flour + $ctx->water_total + $ctx->total_flour * 0.02 + $ib->get_extras_weight($ctx)),
-		);
-	}
-
-	private function get_recipe_teaser(RecipeContext $ctx, IngredientsBuilder $ib): array {
-		return array(
-			'ta'     => $ctx->ta,
-			'weight' => round($ctx->total_flour + $ctx->water_total + $ctx->total_flour * 0.02 + $ib->get_extras_weight($ctx)),
+			'weight' => self::dough_weight($ingredients),
 		);
 	}
 

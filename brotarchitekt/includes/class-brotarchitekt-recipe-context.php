@@ -75,6 +75,10 @@ class Brotarchitekt_Recipe_Context {
 	/** Kuehlschrank wird benutzt (>=12h und Roggen <75%) */
 	public bool $uses_fridge = false;
 
+	/** Welche Mehle in Sauerteig/Kochstueck stecken (fuer Zutaten und Zeitplan). */
+	public string $sourdough_flour_label = '';
+	public string $kochstueck_flour_label = '';
+
 	/* ── Decision Log (Debug-Ausgabe) ── */
 
 	/** @var list<array{source: string, rule: string, result: string}> */
@@ -140,6 +144,41 @@ class Brotarchitekt_Recipe_Context {
 		}
 
 		return $summary;
+	}
+
+	/**
+	 * Sauerteig-Fuehrung nach Regelwerk C.2/C.3/C.4/C.6.
+	 * null = kein Sauerteig. type: 'ready' (aktiver ST wird direkt verwendet),
+	 * 'single' (eine Auffrischung = Sauerteig fuer den Teig) oder 'two_stage' (C.3).
+	 * ratio = Anstellgut:Mehl:Wasser.
+	 */
+	public function sourdough_plan(): ?array {
+		if ( $this->input['leavening'] === 'yeast' || $this->sourdough_pct <= 0 ) {
+			return null;
+		}
+		if ( $this->input['sourdoughReady'] === 'yes' ) {
+			return array( 'type' => 'ready' );
+		}
+
+		$h    = (int) $this->input['timeBudget'];
+		$type = $this->input['sourdoughType'];
+		if ( $h >= 24 && $type === 'rye' && $this->rye_share > 50 ) {
+			return array( 'type' => 'two_stage', 'stage1' => array( 1, 10, 10 ), 'stage2' => array( 1, 1, 1.2 ) );
+		}
+		$is_lm = $type === 'lievito_madre';
+		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
+		if ( $h >= 16 ) {
+			return array( 'type' => 'single', 'minutes' => 720, 'ratio' => $is_lm ? array( 1, 10, 5 ) : array( 1, 10, 10 ) );
+		}
+		if ( $h >= 12 ) {
+			return array( 'type' => 'single', 'minutes' => 480, 'ratio' => $is_lm ? array( 1, 5, 2.5 ) : array( 1, 5, 5 ) );
+		}
+		// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
+		return array( 'type' => 'single', 'minutes' => 240, 'ratio' => $is_lm ? array( 1, 2, 1 ) : array( 1, 3, 3 ) );
+	}
+
+	public static function ratio_label( array $r ): string {
+		return implode( ':', array_map( fn( $v ) => str_replace( '.', ',', (string) $v ), $r ) );
 	}
 
 	public function __construct( array $input ) {

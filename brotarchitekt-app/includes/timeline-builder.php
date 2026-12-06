@@ -7,6 +7,7 @@ class TimelineBuilder {
 	private BakingProfile $baking;
 	private array $steps = [];
 	private int $t;
+	private int $dough_start = 0;
 
 	public function build(RecipeContext $ctx): array {
 		$this->ctx = $ctx;
@@ -14,14 +15,14 @@ class TimelineBuilder {
 		$this->steps = array();
 		$this->t = 0;
 
-		$leavening = $ctx->input['leavening'];
 		$from_fridge = !empty($ctx->input['bakeFromFridge']);
 		$time_budget_h = (int) $ctx->input['timeBudget'];
 
-		$ctx->log('Timeline', Lang::get('summary_time'), $time_budget_h . 'h gesamt (inkl. ST-Vorbereitung)');
+		$ctx->log('Timeline', Lang::get('summary_time'), $time_budget_h . 'h gesamt (inkl. ST-Vorbereitung, ohne Vorstufen mit Minuszeit)');
 
-		$this->add_sourdough_steps();
-		$this->add_parallel_steps();
+		$has_st_step = $this->add_sourdough_steps();
+		$this->add_pre_doughs($has_st_step);
+		$this->dough_start = $this->t;
 		$this->add_fermentolyse();
 		$this->add_kneading();
 		$sf_minutes = $this->add_stretch_fold();
@@ -33,7 +34,7 @@ class TimelineBuilder {
 
 		if ($ctx->uses_fridge && !$from_fridge) {
 			$ctx->log('Timeline', 'F.6: Gaervariante', 'Kalte Stockgare (Normal)');
-			$this->build_cold_stock($stockgare_total, $sf_minutes, $time_budget_h);
+			$this->build_cold_stock($time_budget_h);
 		} elseif ($ctx->uses_fridge && $from_fridge) {
 			$ctx->log('Timeline', 'F.6: Gaervariante', 'Kalte Stueckgare (Direkt)');
 			$this->build_cold_proof($stockgare_total, $sf_minutes, $time_budget_h);
@@ -45,81 +46,80 @@ class TimelineBuilder {
 		$this->add_baking();
 
 		foreach ($this->steps as &$s) {
-			$elapsed_h = floor($s['time'] / 3600);
-			$elapsed_m = floor(($s['time'] % 3600) / 60);
-			$s['time_formatted'] = sprintf('%d:%02d', $elapsed_h, $elapsed_m);
-			$s['duration_formatted'] = $s['duration'] >= 60
-				? (floor($s['duration'] / 60) . ' h ' . ($s['duration'] % 60 ? $s['duration'] % 60 . ' min' : ''))
-				: ($s['duration'] . ' min');
+			$s['time_formatted'] = self::format_clock((int) $s['time']);
+			$s['duration_formatted'] = self::format_duration((int) $s['duration']);
 		}
 		unset($s);
 		return $this->steps;
 	}
 
-	private function add_sourdough_steps(): void {
+	/** Uhrzeit relativ zum Start, auch negativ (Vorstufen vor 0:00). */
+	public static function format_clock(int $sec): string {
+		$sign = $sec < 0 ? '-' : '';
+		$min = intdiv(abs($sec), 60);
+		return sprintf('%s%d:%02d', $sign, intdiv($min, 60), $min % 60);
+	}
+
+	public static function format_duration(int $min): string {
+		if ($min < 60) return $min . ' min';
+		return intdiv($min, 60) . ' h' . ($min % 60 ? ' ' . ($min % 60) . ' min' : '');
+	}
+
+	/** @return bool true, wenn ein Sauerteig-Schritt Zeit braucht (nicht aktiv). */
+	private function add_sourdough_steps(): bool {
 		$ctx = $this->ctx;
-		$leavening = $ctx->input['leavening'];
-		$st_ready = $ctx->input['sourdoughReady'] === 'yes';
+		$plan = $ctx->sourdough_plan();
 		$time_budget_h = (int) $ctx->input['timeBudget'];
 
-		if ($leavening === 'yeast') return;
-		if ($st_ready) { $ctx->log('Timeline', 'C.6: ST bereit', Lang::get('tl_sourdough_ready')); return; }
+		if ($plan === null) return false;
+		if ($plan['type'] === 'ready') { $ctx->log('Timeline', 'C.6: ST bereit', Lang::get('tl_sourdough_ready')); return false; }
 
 		// Inaktiver Sauerteig wird EINMAL aufgefrischt; diese Auffrischung ist zugleich
-		// der Sauerteig fuer den Teig. Dauer und Verhaeltnis nach Zeitfenster (C.2, C.4, C.6).
-		$is_lm = $ctx->input['sourdoughType'] === 'lievito_madre';
-
-		// C.3: Zweistufiger Roggensauer nur bei 24h-Roggenbroten.
-		if ($time_budget_h >= 24 && $ctx->input['sourdoughType'] === 'rye' && $ctx->rye_share > 50) {
-			$this->step(Lang::get('tl_sourdough_stage1'), 960, Lang::get('tl_sourdough_stage1_desc'));
-			$this->step(Lang::get('tl_sourdough_stage2'), 240, Lang::get('tl_sourdough_stage2_desc'), false);
+		// der Sauerteig fuer den Teig (C.2, C.4, C.6). Zweistufig nur nach C.3.
+		$flour = $ctx->sourdough_flour_label;
+		if ($plan['type'] === 'two_stage') {
+			$this->step(Lang::get('tl_sourdough_stage1'), 960, Lang::get('tl_sourdough_stage1_desc', $flour));
+			$this->step(Lang::get('tl_sourdough_stage2'), 240, Lang::get('tl_sourdough_stage2_desc', $flour), false);
 			$ctx->log('Timeline', 'C.3: Zweistufiger Roggensauer', 'Stufe 1 16h (1:10:10) + Stufe 2 4h (1:1:1,2)');
+			return true;
+		}
+
+		$ratio = RecipeContext::ratio_label($plan['ratio']);
+		$hours = intdiv($plan['minutes'], 60);
+		$this->step(Lang::get('tl_sourdough_set'), $plan['minutes'], Lang::get('tl_sourdough_set_desc', $flour, $ratio, $hours), false);
+		$ctx->log('Timeline', 'C.6: ST-Auffrischung', $time_budget_h . 'h → eine Stufe ' . $ratio . ', ' . $hours . 'h');
+		return true;
+	}
+
+	/**
+	 * Bruehstueck und Kochstueck werden immer zusammen angesetzt.
+	 * Mit Sauerteig-Schritt laufen sie parallel dazu. Ohne Sauerteig bekommen sie eine
+	 * Minuszeit (-2:00): sie stehen vor dem eigentlichen Start und zaehlen nicht zum Zeitbudget.
+	 */
+	private function add_pre_doughs(bool $has_st_step): void {
+		$ctx = $this->ctx;
+		$items = array();
+		if (!empty($ctx->input['extras']) && $ctx->bruehstueck_available) {
+			$items[] = array(Lang::get('tl_bruehstueck'), Lang::get('tl_bruehstueck_desc'));
+		}
+		if ($ctx->has_kochstueck) {
+			$items[] = array(Lang::get('tl_kochstueck'), Lang::get('tl_kochstueck_desc', $ctx->kochstueck_flour_label));
+		}
+		if (empty($items)) return;
+
+		if ($has_st_step) {
+			foreach ($items as [$label, $desc]) $this->step_parallel($label, 120, $desc);
+			$this->advance_past_parallel();
 			return;
 		}
 
-		// Lievito Madre (TA 150): gleiche Mehlstufen, halbe Wassermenge.
-		if ($time_budget_h >= 16) {
-			$st_duration = 720; $ratio = $is_lm ? '1:10:5' : '1:10:10';
-		} elseif ($time_budget_h >= 12) {
-			$st_duration = 480; $ratio = $is_lm ? '1:5:2,5' : '1:5:5';
-		} else {
-			// < 8h ist laut C.6 nicht vorgesehen (Warnung im Rezept), dann die schnelle Auffrischung.
-			$st_duration = 240; $ratio = $is_lm ? '1:2:1' : '1:3:3';
+		$saved_t = $this->t;
+		$this->t = -120 * 60;
+		foreach ($items as [$label, $desc]) {
+			$this->step_parallel($label, 120, $desc . ' ' . Lang::get('tl_pre_dough_ahead'));
 		}
-		$hours = intdiv($st_duration, 60);
-
-		$this->step(Lang::get('tl_sourdough_set'), $st_duration, Lang::get('tl_sourdough_set_desc', $ratio, $hours), false);
-		$ctx->log('Timeline', 'C.6: ST-Auffrischung', $time_budget_h . 'h → eine Stufe ' . $ratio . ', ' . $hours . 'h');
-	}
-
-	private function add_parallel_steps(): void {
-		$ctx = $this->ctx;
-		$leavening = $ctx->input['leavening'];
-		$extras = (array) $ctx->input['extras'];
-		$has_st_step = $leavening !== 'yeast' && $ctx->input['sourdoughReady'] !== 'yes';
-		$has_vorteig = false;
-
-		if (!empty($extras) && $ctx->bruehstueck_available) {
-			$has_vorteig = true;
-			if ($has_st_step) {
-				$this->step_parallel(Lang::get('tl_bruehstueck'), 120, Lang::get('tl_bruehstueck_desc'));
-			} else {
-				$this->step(Lang::get('tl_bruehstueck'), 120, Lang::get('tl_bruehstueck_desc'));
-			}
-		}
-
-		if ($ctx->has_kochstueck) {
-			if ($has_st_step) {
-				$this->step_parallel(Lang::get('tl_kochstueck'), 120, Lang::get('tl_kochstueck_desc'));
-			} elseif (!$has_vorteig) {
-				$this->step(Lang::get('tl_kochstueck'), 120, Lang::get('tl_kochstueck_desc'));
-			} else {
-				$this->step_parallel(Lang::get('tl_kochstueck'), 120, Lang::get('tl_kochstueck_desc'));
-			}
-			$has_vorteig = true;
-		}
-
-		if ($has_st_step) $this->advance_past_parallel();
+		$this->t = $saved_t;
+		$ctx->log('Timeline', 'E: Vorstufen', 'Kein Sauerteig-Schritt → Brueh-/Kochstueck bei -2:00 (2-12h vorher moeglich)');
 	}
 
 	private function add_fermentolyse(): void {
@@ -165,41 +165,56 @@ class TimelineBuilder {
 		$this->step(Lang::get('tl_stueckgare'), $stueck_min, $desc);
 	}
 
-	private function build_cold_stock(int $stockgare_total, int $sf_minutes, int $time_budget_h): void {
+	/** Kalte Gare: mindestens 6 h, Rest aus dem Zeitbudget. */
+	private const COLD_MIN_H = 6;
+
+	private function build_cold_stock(int $time_budget_h): void {
 		$ctx = $this->ctx;
-		$elapsed_min = (int) ($this->t / 60);
 		$formen_min = 10;
 		$akklim_min = 30;
 		$stueckgare_min = 120;
-		$preheat_min = $this->baking->get_preheat($ctx);
 		$bake_min = $this->baking->get_duration($ctx);
-		$preheat_extra = max(0, $preheat_min - $stueckgare_min);
 		$budget_min = $time_budget_h * 60;
-		$fixed_after = $formen_min + $akklim_min + $stueckgare_min + $preheat_extra + $bake_min;
-		$cold_estimate = $budget_min - $elapsed_min - $fixed_after - 120;
-		$cold_hours_raw = max(8, (int) floor($cold_estimate / 60));
-		$anspring_min = $this->compute_anspringzeit($time_budget_h, $cold_hours_raw);
-		$anspring_rest = max(0, $anspring_min - $sf_minutes);
+		$fixed_after = $formen_min + $akklim_min + $stueckgare_min + $bake_min;
+
+		// Anspringzeit zaehlt ab Teigbeginn: Fermentolyse, Kneten und Stretch & Fold sind schon enthalten.
+		$since_dough_min = intdiv($this->t - $this->dough_start, 60);
+		$elapsed_min = intdiv($this->t, 60);
+		$cold_estimate_h = intdiv($budget_min - $elapsed_min - $fixed_after - 120, 60);
+		$anspring_min = $this->compute_anspringzeit($time_budget_h, max(self::COLD_MIN_H, $cold_estimate_h));
+		$anspring_rest = max(0, $anspring_min - $since_dough_min);
 		$available_for_cold = $budget_min - $elapsed_min - $anspring_rest - $fixed_after;
-		$cold_hours = max(8, (int) floor($available_for_cold / 60));
+		$cold_hours = max(self::COLD_MIN_H, intdiv($available_for_cold, 60));
+		$ctx->log('Timeline', 'F.6: Anspringzeit', $anspring_min . ' min ab Teigbeginn, davon ' . $since_dough_min . ' min Kneten/S&F → Rest ' . $anspring_rest . ' min');
+		$ctx->log('Timeline', 'F.6: Kalte Stockgare', floor($available_for_cold / 60) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)');
 
 		if ($anspring_rest > 0) {
 			$this->step(Lang::get('tl_anspring'), $anspring_rest, Lang::get('tl_anspring_desc'));
 		}
-		$this->step(Lang::get('tl_cold_stock'), $cold_hours * 60, Lang::get('tl_cold_stock_desc', $cold_hours));
+		$this->step(Lang::get('tl_cold_stock'), $cold_hours * 60, Lang::get('tl_cold_stock_desc', $cold_hours) . $this->cold_hint($cold_hours));
 		$this->step(Lang::get('tl_acclimatize'), $akklim_min, Lang::get('tl_acclimatize_desc'));
 		$this->add_forming();
 		$this->step(Lang::get('tl_stueckgare_warm'), $stueckgare_min, Lang::get('tl_stueckgare_warm_desc'));
 	}
 
 	private function build_cold_proof(int $stockgare_total, int $sf_minutes, int $time_budget_h): void {
+		$ctx = $this->ctx;
 		$rest = max(0, $stockgare_total - $sf_minutes);
 		if ($rest > 0) {
 			$this->step(Lang::get('tl_stockgare_rest'), $rest, Lang::get('tl_stockgare_desc'));
 		}
 		$this->step(Lang::get('tl_form'), 10, Lang::get('tl_form_cold_desc'));
-		$cold_hours = max(8, $time_budget_h - 6);
-		$this->step(Lang::get('tl_cold_proof'), $cold_hours * 60, Lang::get('tl_cold_proof_desc', $cold_hours));
+		// Restbudget bis zum Backen; vorgeheizt wird waehrend der letzten Minuten im Kuehlschrank.
+		$bake_min = $this->baking->get_duration($ctx);
+		$available = $time_budget_h * 60 - intdiv($this->t, 60) - $bake_min;
+		$cold_hours = max(self::COLD_MIN_H, intdiv($available, 60));
+		$ctx->log('Timeline', 'F.6: Kalte Stueckgare', floor($available / 60) . 'h verfuegbar → ' . $cold_hours . 'h (min ' . self::COLD_MIN_H . 'h)');
+		$this->step(Lang::get('tl_cold_proof'), $cold_hours * 60, Lang::get('tl_cold_proof_desc', $cold_hours) . $this->cold_hint($cold_hours));
+	}
+
+	/** Hinweis bei kurzer kalter Gare: Uebernacht mit 8-10 h ist ebenso gut. */
+	private function cold_hint(int $cold_hours): string {
+		return $cold_hours < 10 ? ' ' . Lang::get('tl_cold_hint') : '';
 	}
 
 	private function add_baking(): void {
@@ -208,8 +223,9 @@ class TimelineBuilder {
 		$preheat_start = max(0, $this->t - $preheat * 60);
 		$method = $ctx->input['backMethod'];
 		$preheat_desc = $method === 'pot'
-			? Lang::get('tl_preheat_pot_desc')
-			: ($method === 'tray' ? Lang::get('tl_preheat_tray_desc') : Lang::get('tl_preheat_other_desc'));
+			? Lang::get('tl_preheat_pot_desc', $preheat)
+			: ($method === 'tray' ? Lang::get('tl_preheat_tray_desc', $preheat)
+				: Lang::get($method === 'steel' ? 'tl_preheat_steel_desc' : 'tl_preheat_stone_desc', $preheat));
 
 		$this->steps[] = array('time' => $preheat_start, 'label' => Lang::get('tl_preheat'), 'duration' => $preheat, 'desc' => $preheat_desc);
 		$bake_min = $this->baking->get_duration($ctx);
