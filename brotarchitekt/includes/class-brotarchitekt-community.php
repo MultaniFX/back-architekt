@@ -42,15 +42,12 @@ class Brotarchitekt_Community {
 		add_filter( 'the_author', array( __CLASS__, 'author_name' ) );
 		add_filter( 'get_the_author_display_name', array( __CLASS__, 'author_name' ) );
 
-		// Admin: Freigabe
+		// Admin: Freigabe nur im Editor (Meta-Box), nachdem die Fotos eingefuegt sind
 		add_filter( 'manage_post_posts_columns', array( __CLASS__, 'admin_column' ) );
 		add_action( 'manage_post_posts_custom_column', array( __CLASS__, 'admin_column_value' ), 10, 2 );
 		add_filter( 'views_edit-post', array( __CLASS__, 'admin_view' ) );
-		add_filter( 'post_row_actions', array( __CLASS__, 'row_action' ), 10, 2 );
-		add_action( 'admin_post_brotarchitekt_release', array( __CLASS__, 'handle_release' ) );
 		add_action( 'add_meta_boxes_post', array( __CLASS__, 'meta_box' ) );
 		add_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10, 2 );
-		add_action( 'admin_notices', array( __CLASS__, 'release_notice' ) );
 
 		// Aufraeumen
 		add_action( self::CRON_HOOK, array( __CLASS__, 'cleanup' ) );
@@ -488,26 +485,6 @@ class Brotarchitekt_Community {
 		return $views;
 	}
 
-	/** @param array<string, string> $actions */
-	public static function row_action( array $actions, WP_Post $post ): array {
-		if ( self::is_unlisted( $post->ID ) && current_user_can( 'publish_post', $post->ID ) ) {
-			$url = wp_nonce_url( admin_url( 'admin-post.php?action=brotarchitekt_release&post=' . $post->ID ), 'ba_release_' . $post->ID );
-			$actions['ba_release'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Freigeben', 'brotarchitekt' ) . '</a>';
-		}
-		return $actions;
-	}
-
-	public static function handle_release(): void {
-		$post_id = (int) ( $_GET['post'] ?? 0 );
-		check_admin_referer( 'ba_release_' . $post_id );
-		if ( ! current_user_can( 'publish_post', $post_id ) ) {
-			wp_die( esc_html__( 'Keine Berechtigung.', 'brotarchitekt' ) );
-		}
-		self::release( $post_id );
-		wp_safe_redirect( add_query_arg( 'ba_released', 1, wp_get_referer() ?: admin_url( 'edit.php' ) ) );
-		exit;
-	}
-
 	/**
 	 * Freigeben: sichtbar machen und einen lesbaren Slug aus dem Titel vergeben.
 	 * Der alte geheime Link leitet automatisch weiter (WordPress merkt sich alte Slugs).
@@ -520,12 +497,6 @@ class Brotarchitekt_Community {
 			remove_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10 );
 			wp_update_post( array( 'ID' => $post_id, 'post_name' => sanitize_title( $post->post_title ) ) );
 			add_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10, 2 );
-		}
-	}
-
-	public static function release_notice(): void {
-		if ( isset( $_GET['ba_released'] ) ) {
-			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Community-Rezept freigegeben – es erscheint jetzt im Blog.', 'brotarchitekt' ) . '</p></div>';
 		}
 	}
 
