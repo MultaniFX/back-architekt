@@ -3,7 +3,7 @@
  * Plugin Name: Brotarchitekt – Brot-Konfigurator
  * Plugin URI: https://github.com/brotarchitekt/brotarchitekt
  * Description: Geführter Wizard zum Erstellen individueller Brotrezepte mit grammgenauen Mengen und Zeitplan.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: Brotarchitekt
  * Text Domain: brotarchitekt
  * Domain Path: /languages
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BROTARCHITEKT_VERSION', '1.4.0' );
+define( 'BROTARCHITEKT_VERSION', '1.4.1' );
 define( 'BROTARCHITEKT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BROTARCHITEKT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -165,12 +165,13 @@ final class Brotarchitekt_Plugin {
 	}
 
 	public static function shortcode( $atts = array() ) {
-		$atts   = shortcode_atts( array( 'design' => 'vm' ), $atts, 'brotarchitekt' );
-		$design = in_array( $atts['design'], array( 'v1', 'v2', 'vm' ), true ) ? $atts['design'] : 'vm';
+		$atts    = shortcode_atts( array( 'design' => 'vm', 'farbe' => 'salbei' ), $atts, 'brotarchitekt' );
+		$design  = in_array( $atts['design'], array( 'v1', 'v2', 'vm' ), true ) ? $atts['design'] : 'vm';
+		$palette = in_array( $atts['farbe'], array( 'salbei', 'sauerteig', 'terrakotta', 'beere', 'grau' ), true ) ? $atts['farbe'] : 'salbei';
 		self::enqueue_assets( $design );
 		ob_start();
 		?>
-		<div id="brotarchitekt-app" class="brotarchitekt" data-state="wizard"<?php if ( 'v1' !== $design ) echo ' data-design="' . esc_attr( $design ) . '"'; ?>>
+		<div id="brotarchitekt-app" class="brotarchitekt" data-state="wizard"<?php if ( 'v1' !== $design ) echo ' data-design="' . esc_attr( $design ) . '"'; if ( 'vm' === $design && 'grau' !== $palette ) echo ' data-palette="' . esc_attr( $palette ) . '"'; ?>>
 			<div class="brotarchitekt-landing" data-view="landing" hidden>
 				<h1 class="brotarchitekt-hero-title"><?php esc_html_e( 'Der Brot-Architekt', 'brotarchitekt' ); ?></h1>
 				<p class="brotarchitekt-hero-sub"><?php esc_html_e( 'Bau dir dein eigenes Brot — Schritt für Schritt. Grammgenaue Rezepte mit Zeitplan, perfekt abgestimmt auf deine Erfahrung.', 'brotarchitekt' ); ?></p>
