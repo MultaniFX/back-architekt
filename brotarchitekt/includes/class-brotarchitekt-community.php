@@ -36,6 +36,12 @@ class Brotarchitekt_Community {
 		add_filter( 'get_next_post_where', array( __CLASS__, 'exclude_adjacent' ) );
 		add_filter( 'get_previous_post_where', array( __CLASS__, 'exclude_adjacent' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
+
+		// Jetpack: versteckte Beitraege nicht teilen, nicht mailen, nicht zu WordPress.com senden.
+		add_filter( 'publicize_should_publicize_published_post', array( __CLASS__, 'jetpack_no_publicize' ), 20, 2 );
+		add_filter( 'jetpack_sync_prevent_sending_post_data', array( __CLASS__, 'jetpack_block_sync' ), 20, 2 );
+		add_filter( 'jetpack_sitemap_skip_post', array( __CLASS__, 'jetpack_skip_post' ), 20, 2 );
+		add_filter( 'jetpack_relatedposts_filter_exclude_post_ids', array( __CLASS__, 'jetpack_related_exclude' ), 20 );
 		add_filter( 'the_content', array( __CLASS__, 'append_feedback_note' ), 20 );
 
 		// Name der Person als Autor anzeigen
@@ -132,6 +138,10 @@ class Brotarchitekt_Community {
 				self::META_UNLISTED => '1',
 				self::META_NAME     => $name,
 				self::META_INPUT    => wp_json_encode( $input ),
+				// Jetpack: keine Abo-Mail und kein automatisches Teilen (Publicize/Jetpack Social),
+				// auch nicht spaeter bei der Freigabe. Im Editor kann Volker das bewusst aendern.
+				'_jetpack_dont_email_post_to_subs' => '1',
+				'_wpas_done_all'                   => '1',
 			),
 		), true );
 		if ( is_wp_error( $post_id ) ) {
@@ -429,6 +439,36 @@ class Brotarchitekt_Community {
 		return $ids ? $where . ' AND p.ID NOT IN (' . implode( ',', $ids ) . ')' : $where;
 	}
 
+	/** @param mixed $post */
+	private static function post_is_unlisted( $post ): bool {
+		$id = is_object( $post ) ? (int) ( $post->ID ?? 0 ) : (int) $post;
+		return $id > 0 && self::is_unlisted( $id );
+	}
+
+	/** Jetpack Social/Publicize: versteckte Beitraege nie automatisch teilen. */
+	public static function jetpack_no_publicize( $should, $post ) {
+		return self::post_is_unlisted( $post ) ? false : $should;
+	}
+
+	/**
+	 * Jetpack Sync: Inhalt versteckter Beitraege nicht an WordPress.com senden.
+	 * Damit tauchen sie weder im Reader, in der Jetpack-Suche, bei aehnlichen Beitraegen
+	 * noch in Abo-Mails auf. Nach der Freigabe wird der Beitrag normal synchronisiert.
+	 */
+	public static function jetpack_block_sync( $prevent, $post ) {
+		return self::post_is_unlisted( $post ) ? true : $prevent;
+	}
+
+	/** Jetpack-Sitemap. */
+	public static function jetpack_skip_post( $skip, $post ) {
+		return self::post_is_unlisted( $post ) ? true : $skip;
+	}
+
+	/** Jetpack „Aehnliche Beitraege“. */
+	public static function jetpack_related_exclude( $ids ) {
+		return array_values( array_unique( array_merge( (array) $ids, self::unlisted_ids() ) ) );
+	}
+
 	/** @param array<string, bool|string> $robots */
 	public static function robots( array $robots ): array {
 		if ( is_singular( 'post' ) && self::is_unlisted( (int) get_queried_object_id() ) ) {
@@ -493,11 +533,17 @@ class Brotarchitekt_Community {
 		delete_post_meta( $post_id, self::META_UNLISTED );
 		self::$unlisted_ids = null;
 		$post = get_post( $post_id );
-		if ( $post && str_starts_with( $post->post_name, 'rezept-' ) ) {
-			remove_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10 );
-			wp_update_post( array( 'ID' => $post_id, 'post_name' => sanitize_title( $post->post_title ) ) );
-			add_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10, 2 );
+		if ( ! $post ) {
+			return;
 		}
+		// Immer speichern, damit Jetpack den nun sichtbaren Beitrag synchronisiert.
+		$update = array( 'ID' => $post_id );
+		if ( str_starts_with( $post->post_name, 'rezept-' ) ) {
+			$update['post_name'] = sanitize_title( $post->post_title );
+		}
+		remove_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10 );
+		wp_update_post( $update );
+		add_action( 'save_post_post', array( __CLASS__, 'save_meta_box' ), 10, 2 );
 	}
 
 	public static function meta_box( WP_Post $post ): void {

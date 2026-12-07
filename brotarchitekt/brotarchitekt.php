@@ -3,7 +3,7 @@
  * Plugin Name: Brotarchitekt – Brot-Konfigurator
  * Plugin URI: https://github.com/brotarchitekt/brotarchitekt
  * Description: Geführter Wizard zum Erstellen individueller Brotrezepte mit grammgenauen Mengen und Zeitplan.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Author: Brotarchitekt
  * Text Domain: brotarchitekt
  * Domain Path: /languages
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BROTARCHITEKT_VERSION', '1.4.1' );
+define( 'BROTARCHITEKT_VERSION', '1.4.2' );
 define( 'BROTARCHITEKT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BROTARCHITEKT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
