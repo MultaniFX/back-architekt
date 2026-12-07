@@ -3,7 +3,7 @@
  * Plugin Name: Brotarchitekt – Brot-Konfigurator
  * Plugin URI: https://github.com/brotarchitekt/brotarchitekt
  * Description: Geführter Wizard zum Erstellen individueller Brotrezepte mit grammgenauen Mengen und Zeitplan.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: Brotarchitekt
  * Text Domain: brotarchitekt
  * Domain Path: /languages
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BROTARCHITEKT_VERSION', '1.3.0' );
+define( 'BROTARCHITEKT_VERSION', '1.4.0' );
 define( 'BROTARCHITEKT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BROTARCHITEKT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -44,7 +44,7 @@ final class Brotarchitekt_Plugin {
 		add_action( 'rest_api_init', array( 'Brotarchitekt_REST', 'register_routes' ) );
 	}
 
-	public static function enqueue_assets( $design = 'v1' ) {
+	public static function enqueue_assets( $design = 'vm' ) {
 		wp_register_style(
 			'brotarchitekt',
 			BROTARCHITEKT_PLUGIN_URL . 'assets/css/style.css',
@@ -61,6 +61,14 @@ final class Brotarchitekt_Plugin {
 				BROTARCHITEKT_VERSION
 			);
 			wp_enqueue_style( 'brotarchitekt-v2' );
+		} elseif ( 'vm' === $design ) {
+			wp_register_style(
+				'brotarchitekt-vm',
+				BROTARCHITEKT_PLUGIN_URL . 'assets/css/style-vm.css',
+				array( 'brotarchitekt' ),
+				BROTARCHITEKT_VERSION
+			);
+			wp_enqueue_style( 'brotarchitekt-vm' );
 		}
 
 		wp_register_script(
@@ -157,12 +165,12 @@ final class Brotarchitekt_Plugin {
 	}
 
 	public static function shortcode( $atts = array() ) {
-		$atts   = shortcode_atts( array( 'design' => 'v1' ), $atts, 'brotarchitekt' );
-		$design = in_array( $atts['design'], array( 'v1', 'v2' ), true ) ? $atts['design'] : 'v1';
+		$atts   = shortcode_atts( array( 'design' => 'vm' ), $atts, 'brotarchitekt' );
+		$design = in_array( $atts['design'], array( 'v1', 'v2', 'vm' ), true ) ? $atts['design'] : 'vm';
 		self::enqueue_assets( $design );
 		ob_start();
 		?>
-		<div id="brotarchitekt-app" class="brotarchitekt" data-state="wizard"<?php if ( 'v2' === $design ) echo ' data-design="v2"'; ?>>
+		<div id="brotarchitekt-app" class="brotarchitekt" data-state="wizard"<?php if ( 'v1' !== $design ) echo ' data-design="' . esc_attr( $design ) . '"'; ?>>
 			<div class="brotarchitekt-landing" data-view="landing" hidden>
 				<h1 class="brotarchitekt-hero-title"><?php esc_html_e( 'Der Brot-Architekt', 'brotarchitekt' ); ?></h1>
 				<p class="brotarchitekt-hero-sub"><?php esc_html_e( 'Bau dir dein eigenes Brot — Schritt für Schritt. Grammgenaue Rezepte mit Zeitplan, perfekt abgestimmt auf deine Erfahrung.', 'brotarchitekt' ); ?></p>
