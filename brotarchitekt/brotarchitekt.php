@@ -28,6 +28,11 @@ require_once BROTARCHITEKT_PLUGIN_DIR . 'includes/class-brotarchitekt-ingredient
 require_once BROTARCHITEKT_PLUGIN_DIR . 'includes/class-brotarchitekt-timeline-builder.php';
 require_once BROTARCHITEKT_PLUGIN_DIR . 'includes/class-brotarchitekt-calculator.php';
 require_once BROTARCHITEKT_PLUGIN_DIR . 'includes/class-brotarchitekt-rest.php';
+require_once BROTARCHITEKT_PLUGIN_DIR . 'includes/class-brotarchitekt-community.php';
+
+Brotarchitekt_Community::init();
+register_activation_hook( __FILE__, array( 'Brotarchitekt_Community', 'schedule_cleanup' ) );
+register_deactivation_hook( __FILE__, array( 'Brotarchitekt_Community', 'unschedule_cleanup' ) );
 
 /**
  * Plugin-Klasse: Assets registrieren, Shortcode
@@ -92,6 +97,15 @@ final class Brotarchitekt_Plugin {
 			'print'           => __( 'Drucken', 'brotarchitekt' ),
 			'calculate'       => __( 'Rezept berechnen', 'brotarchitekt' ),
 			'hours'           => __( 'Stunden', 'brotarchitekt' ),
+			'share'           => array(
+				'saving' => __( 'Wird gespeichert…', 'brotarchitekt' ),
+				'save'   => __( 'Speichern', 'brotarchitekt' ),
+				'copied' => __( 'Kopiert!', 'brotarchitekt' ),
+				'copy'   => __( 'Link kopieren', 'brotarchitekt' ),
+				'error'  => __( 'Das Rezept konnte nicht gespeichert werden. Bitte versuche es noch einmal.', 'brotarchitekt' ),
+				'needTitle' => __( 'Bitte gib einen Titel mit mindestens 3 Zeichen ein.', 'brotarchitekt' ),
+				'needName'  => __( 'Bitte gib deinen Namen ein.', 'brotarchitekt' ),
+			),
 			'timeError'       => array(
 				'title'    => __( 'Das passt nicht in dein Zeitbudget', 'brotarchitekt' ),
 				/* translators: 1: Mindeststunden, 2: gewaehlte Stunden */
@@ -341,6 +355,36 @@ final class Brotarchitekt_Plugin {
 										</table>
 									</div>
 								</details>
+							</section>
+							<section class="brotarchitekt-share" data-share>
+								<h3 class="brotarchitekt-share-title"><?php esc_html_e( 'Dein Rezept im Blog', 'brotarchitekt' ); ?></h3>
+								<p class="brotarchitekt-hint"><?php esc_html_e( 'Speichere dein Rezept als Blogbeitrag. Er ist zunächst nur über deinen persönlichen Link erreichbar. Wenn du das Brot gebacken hast, kommentiere dort mit einem Foto – vielleicht erscheint dein Rezept dann im Blog.', 'brotarchitekt' ); ?></p>
+								<button type="button" class="brotarchitekt-btn brotarchitekt-btn--primary" data-action="share-open"><?php esc_html_e( 'Als Blogbeitrag speichern', 'brotarchitekt' ); ?></button>
+								<form class="brotarchitekt-share-form" data-share-form hidden novalidate>
+									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Titel', 'brotarchitekt' ); ?> *</span>
+										<input type="text" name="title" maxlength="120" required data-share-title></label>
+									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Beschreibung', 'brotarchitekt' ); ?></span>
+										<textarea name="description" rows="5" maxlength="3000" placeholder="<?php esc_attr_e( 'Was macht dein Brot besonders? Wie ist es geworden?', 'brotarchitekt' ); ?>"></textarea></label>
+									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Dein Name', 'brotarchitekt' ); ?> *</span>
+										<input type="text" name="name" maxlength="60" required autocomplete="name"></label>
+									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'E-Mail (optional)', 'brotarchitekt' ); ?></span>
+										<input type="email" name="email" autocomplete="email">
+										<small class="brotarchitekt-hint"><?php esc_html_e( 'Nur, um dir den Link zu deinem Rezept zu schicken. Die Adresse wird nicht gespeichert.', 'brotarchitekt' ); ?></small></label>
+									<label class="brotarchitekt-share-hp" aria-hidden="true"><?php esc_html_e( 'Website', 'brotarchitekt' ); ?><input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+									<p class="brotarchitekt-hint"><?php esc_html_e( 'Dein Name erscheint im Beitrag als Autor des Rezepts.', 'brotarchitekt' ); ?></p>
+									<div class="brotarchitekt-notice brotarchitekt-notice--error" data-share-error hidden role="alert"></div>
+									<div class="brotarchitekt-share-actions">
+										<button type="submit" class="brotarchitekt-btn brotarchitekt-btn--primary" data-share-submit><?php esc_html_e( 'Speichern', 'brotarchitekt' ); ?></button>
+										<button type="button" class="brotarchitekt-btn brotarchitekt-btn--outline" data-action="share-cancel"><?php esc_html_e( 'Abbrechen', 'brotarchitekt' ); ?></button>
+									</div>
+								</form>
+								<div class="brotarchitekt-share-done" data-share-done hidden role="status">
+									<p><strong><?php esc_html_e( 'Gespeichert! Das ist dein persönlicher Link:', 'brotarchitekt' ); ?></strong></p>
+									<p class="brotarchitekt-share-link"><a href="#" data-share-link target="_blank" rel="noopener"></a></p>
+									<button type="button" class="brotarchitekt-btn brotarchitekt-btn--outline" data-action="share-copy"><?php esc_html_e( 'Link kopieren', 'brotarchitekt' ); ?></button>
+									<p class="brotarchitekt-hint" data-share-mailed hidden><?php esc_html_e( 'Wir haben dir den Link auch per E-Mail geschickt.', 'brotarchitekt' ); ?></p>
+									<p class="brotarchitekt-hint"><?php esc_html_e( 'Heb den Link gut auf – nur darüber findest du deinen Beitrag. Kommentiere dort mit einem Foto deines Brotes, dann schaue ich mir dein Rezept an.', 'brotarchitekt' ); ?></p>
+								</div>
 							</section>
 							<footer class="brotarchitekt-result-footer">
 								<button type="button" class="brotarchitekt-btn brotarchitekt-btn--outline" data-action="new-recipe"><span aria-hidden="true">↻</span> <?php esc_html_e( 'Neues Rezept', 'brotarchitekt' ); ?></button>

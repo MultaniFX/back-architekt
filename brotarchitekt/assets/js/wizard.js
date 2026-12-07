@@ -581,6 +581,9 @@
 		const action = e.target.closest('[data-action]');
 		if (!action) return;
 		const a = action.dataset.action;
+		if (a === 'share-open') { openShare(); return; }
+		if (a === 'share-cancel') { resetShare(); return; }
+		if (a === 'share-copy') { copyShareLink(action); return; }
 		if (a === 'start-wizard') {
 			showView('wizard');
 			wizard.hidden = false;
@@ -755,6 +758,8 @@
 	}
 
 	function renderResult(recipe, root) {
+		state.lastRecipeName = recipe && recipe.name ? String(recipe.name) : '';
+		resetShare();
 		root = root || app;
 		const q = (sel) => root.querySelector(sel);
 
@@ -849,6 +854,97 @@
 		showStep2Validation(false);
 		goStep(targetStep);
 	});
+
+	// ── Rezept als Blogbeitrag speichern (Community-Rezepte) ──
+	var SHARE = LABELS.share || {};
+	var shareOpenedAt = 0;
+
+	function shareEl(sel) { return app.querySelector(sel); }
+
+	function resetShare() {
+		var form = shareEl('[data-share-form]');
+		if (!form) return;
+		form.hidden = true;
+		form.reset();
+		shareEl('[data-action="share-open"]').hidden = false;
+		shareEl('[data-share-done]').hidden = true;
+		shareEl('[data-share-error]').hidden = true;
+	}
+
+	/** "Weizen-brot mit Sesam" → "Weizenbrot mit Sesam" als Vorschlag fuer den Titel. */
+	function suggestTitle(name) {
+		return name.replace(/-brot\b/g, 'brot').replace(/kerne\b/g, 'kernen').replace(/\s+und\s+(?=[^,]*\s+und\s)/g, ', ').trim();
+	}
+
+	function openShare() {
+		var form = shareEl('[data-share-form]');
+		if (!form) return;
+		form.hidden = false;
+		shareEl('[data-action="share-open"]').hidden = true;
+		var titleInput = shareEl('[data-share-title]');
+		if (titleInput && !titleInput.value) titleInput.value = suggestTitle(state.lastRecipeName || '');
+		shareOpenedAt = Date.now();
+		if (titleInput) titleInput.focus();
+	}
+
+	function showShareError(msg) {
+		var err = shareEl('[data-share-error]');
+		err.textContent = msg;
+		err.hidden = false;
+	}
+
+	function copyShareLink(btn) {
+		var link = shareEl('[data-share-link]');
+		if (!link) return;
+		var done = function () { btn.textContent = SHARE.copied || 'Kopiert!'; setTimeout(function () { btn.textContent = SHARE.copy || 'Link kopieren'; }, 2000); };
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(link.href).then(done, function () { window.prompt('', link.href); });
+		} else {
+			window.prompt('', link.href);
+		}
+	}
+
+	var shareForm = app.querySelector('[data-share-form]');
+	if (shareForm) {
+		shareForm.addEventListener('submit', function (e) {
+			e.preventDefault();
+			var fd = new FormData(shareForm);
+			var title = String(fd.get('title') || '').trim();
+			var name = String(fd.get('name') || '').trim();
+			if (title.length < 3) { showShareError(SHARE.needTitle || 'Bitte gib einen Titel ein.'); return; }
+			if (name.length < 2) { showShareError(SHARE.needName || 'Bitte gib deinen Namen ein.'); return; }
+			shareEl('[data-share-error]').hidden = true;
+			var submit = shareEl('[data-share-submit]');
+			submit.disabled = true;
+			submit.textContent = SHARE.saving || 'Wird gespeichert…';
+			syncStateFromDom();
+			var body = buildBody();
+			body.title = title;
+			body.description = String(fd.get('description') || '');
+			body.name = name;
+			body.email = String(fd.get('email') || '').trim();
+			body.website = String(fd.get('website') || '');
+			body.formTime = Math.round((Date.now() - shareOpenedAt) / 1000);
+			body.sourceUrl = window.location.href;
+			fetch(REST_URL.replace(/\/recipe$/, '/share'), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(body),
+			})
+				.then(function (res) { return res.json().then(function (j) { return { ok: res.ok, data: j }; }); })
+				.then(function (r) {
+					if (!r.ok || !r.data || !r.data.url) throw new Error((r.data && r.data.message) || SHARE.error);
+					var link = shareEl('[data-share-link]');
+					link.href = r.data.url;
+					link.textContent = r.data.url;
+					shareEl('[data-share-mailed]').hidden = !r.data.mailed;
+					shareForm.hidden = true;
+					shareEl('[data-share-done]').hidden = false;
+				})
+				.catch(function (err) { showShareError((err && err.message) || SHARE.error || 'Fehler'); })
+				.finally(function () { submit.disabled = false; submit.textContent = SHARE.save || 'Speichern'; });
+		});
+	}
 
 	bindWizard();
 

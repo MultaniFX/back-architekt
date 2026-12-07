@@ -35,46 +35,20 @@ class Brotarchitekt_REST {
 
 	public static function calculate_recipe( WP_REST_Request $request ) {
 		try {
-			$input = array(
-				'timeBudget'      => $request->get_param( 'timeBudget' ),
-				'experienceLevel' => $request->get_param( 'experienceLevel' ),
-				'bakeFromFridge'  => $request->get_param( 'bakeFromFridge' ),
-				'leavening'       => $request->get_param( 'leavening' ),
-				'sourdoughType'   => $request->get_param( 'sourdoughType' ),
-				'sourdoughReady'  => $request->get_param( 'sourdoughReady' ),
-				'flourAmount'     => $request->get_param( 'flourAmount' ),
-				'mainFlours'      => $request->get_param( 'mainFlours' ),
-				'sideFlours'      => $request->get_param( 'sideFlours' ),
-				'extras'          => $request->get_param( 'extras' ),
-				'backMethod'      => $request->get_param( 'backMethod' ),
-			);
-
-			// Falls WordPress den JSON-Body nicht geparst hat: Body direkt lesen
-			if ( $input['timeBudget'] === null && $input['mainFlours'] === null ) {
-				$body = $request->get_body();
-				if ( $body !== '' ) {
-					$decoded = json_decode( $body, true );
-					if ( is_array( $decoded ) ) {
-						$input = array_merge( $input, $decoded );
-					}
+			$params = $request->get_json_params();
+			if ( ! is_array( $params ) || ! $params ) {
+				$params = $request->get_params();
+				$body   = json_decode( $request->get_body(), true );
+				if ( is_array( $body ) ) {
+					$params = array_merge( $params, $body );
 				}
 			}
-
-			// Sicherstellen, dass Arrays vorliegen
-			$input['mainFlours'] = is_array( $input['mainFlours'] ?? null ) ? $input['mainFlours'] : array();
-			$input['sideFlours'] = is_array( $input['sideFlours'] ?? null ) ? $input['sideFlours'] : array();
-			$input['extras']     = is_array( $input['extras'] ?? null ) ? $input['extras'] : array();
-			if ( empty( $input['timeBudget'] ) ) {
-				$input['timeBudget'] = 12;
-			}
-			if ( empty( $input['backMethod'] ) ) {
-				$input['backMethod'] = 'pot';
-			}
+			$input = self::build_input( $params );
 
 			$calc = new Brotarchitekt_Calculator();
 
 			// Vorab-Pruefung fuer die Oberflaeche: passt die Auswahl ins Zeitbudget?
-			$mode = $request->get_param( 'mode' ) ?? ( $input['mode'] ?? 'recipe' );
+			$mode = $params['mode'] ?? 'recipe';
 			if ( $mode === 'check' ) {
 				return new WP_REST_Response( self::time_check( $calc, $input ), 200 );
 			}
@@ -94,6 +68,32 @@ class Brotarchitekt_REST {
 				500
 			);
 		}
+	}
+
+	/**
+	 * Rezept-Eingaben aus Request-Parametern, mit Standardwerten.
+	 *
+	 * @param array<string, mixed> $params
+	 * @return array<string, mixed>
+	 */
+	public static function build_input( array $params ): array {
+		$input = array(
+			'timeBudget'      => (int) ( $params['timeBudget'] ?? 12 ),
+			'experienceLevel' => (int) ( $params['experienceLevel'] ?? 2 ),
+			'bakeFromFridge'  => filter_var( $params['bakeFromFridge'] ?? false, FILTER_VALIDATE_BOOLEAN ),
+			'leavening'       => in_array( $params['leavening'] ?? '', array( 'yeast', 'sourdough', 'hybrid' ), true ) ? $params['leavening'] : 'yeast',
+			'sourdoughType'   => in_array( $params['sourdoughType'] ?? '', array( 'rye', 'wheat', 'spelt', 'lievito_madre' ), true ) ? $params['sourdoughType'] : 'rye',
+			'sourdoughReady'  => ( $params['sourdoughReady'] ?? 'yes' ) === 'no' ? 'no' : 'yes',
+			'flourAmount'     => (int) ( $params['flourAmount'] ?? 500 ),
+			'mainFlours'      => array_values( array_map( 'strval', array_filter( (array) ( $params['mainFlours'] ?? array() ), 'is_string' ) ) ),
+			'sideFlours'      => array_values( array_map( 'strval', array_filter( (array) ( $params['sideFlours'] ?? array() ), 'is_string' ) ) ),
+			'extras'          => array_values( array_map( 'strval', array_filter( (array) ( $params['extras'] ?? array() ), 'is_string' ) ) ),
+			'backMethod'      => in_array( $params['backMethod'] ?? '', array( 'pot', 'stone', 'steel', 'tray' ), true ) ? $params['backMethod'] : 'pot',
+		);
+		$input['timeBudget']      = min( 48, max( 4, $input['timeBudget'] ?: 12 ) );
+		$input['experienceLevel'] = min( 5, max( 1, $input['experienceLevel'] ) );
+		$input['flourAmount']     = min( 1000, max( 250, $input['flourAmount'] ) );
+		return $input;
 	}
 
 	/**

@@ -173,6 +173,7 @@ class Brotarchitekt_Calculator {
 			'pot'   => __( 'Topf', 'brotarchitekt' ),
 			'stone' => __( 'Pizzastein', 'brotarchitekt' ),
 			'steel' => __( 'Backstahl', 'brotarchitekt' ),
+			'tray'  => __( 'Backblech', 'brotarchitekt' ),
 		);
 		$back = $ctx->input['backMethod'];
 
