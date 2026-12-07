@@ -36,6 +36,7 @@ class Brotarchitekt_Community {
 		add_filter( 'get_next_post_where', array( __CLASS__, 'exclude_adjacent' ) );
 		add_filter( 'get_previous_post_where', array( __CLASS__, 'exclude_adjacent' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
+		add_filter( 'the_content', array( __CLASS__, 'append_feedback_note' ), 20 );
 
 		// Name der Person als Autor anzeigen
 		add_filter( 'the_author', array( __CLASS__, 'author_name' ) );
@@ -352,6 +353,29 @@ class Brotarchitekt_Community {
 		}
 		$host = wp_parse_url( home_url(), PHP_URL_HOST );
 		return wp_parse_url( $url, PHP_URL_HOST ) === $host ? esc_url_raw( strtok( $url, '#' ) ) : '';
+	}
+
+	// ─────────────────────────── Bitte um Rueckmeldung ───────────────────────────
+
+	/** @return string[] Absaetze (Text, nicht escaped) */
+	public static function feedback_paragraphs(): array {
+		return array(
+			__( 'Um den Beitrag zu veröffentlichen, brauche ich Deine Rückmeldung. Hat alles geklappt oder hast Du Anmerkungen? Bitte kommentiere nach dem Backen mit einem Foto vom Brot – ganz und im Anschnitt –, sodass unsere Leser sehen können, was sie erwartet :)', 'brotarchitekt' ),
+			__( 'Natürlich kannst Du das Rezept auch einfach so nutzen und genießen. Für die nächsten 90 Tage steht es Dir hier zur Verfügung.', 'brotarchitekt' ),
+		);
+	}
+
+	public static function feedback_html(): string {
+		return implode( '', array_map( static fn( $p ) => '<p>' . esc_html( $p ) . '</p>', self::feedback_paragraphs() ) );
+	}
+
+	/** Unter nicht freigegebenen Beitraegen: Bitte um Rueckmeldung mit Foto. */
+	public static function append_feedback_note( $content ) {
+		$id = (int) get_the_ID();
+		if ( $id && is_singular( 'post' ) && in_the_loop() && is_main_query() && self::is_unlisted( $id ) ) {
+			$content .= '<div class="brotarchitekt-feedback-note" style="margin-top:2em;padding:1em 1.25em;border-left:4px solid #c45c26;background:rgba(196,92,38,.08)">' . self::feedback_html() . '</div>';
+		}
+		return $content;
 	}
 
 	// ─────────────────────────── Versteckt halten ───────────────────────────

@@ -383,7 +383,8 @@ final class Brotarchitekt_Plugin {
 									<p class="brotarchitekt-share-link"><a href="#" data-share-link target="_blank" rel="noopener"></a></p>
 									<button type="button" class="brotarchitekt-btn brotarchitekt-btn--outline" data-action="share-copy"><?php esc_html_e( 'Link kopieren', 'brotarchitekt' ); ?></button>
 									<p class="brotarchitekt-hint" data-share-mailed hidden><?php esc_html_e( 'Wir haben dir den Link auch per E-Mail geschickt.', 'brotarchitekt' ); ?></p>
-									<p class="brotarchitekt-hint"><?php esc_html_e( 'Heb den Link gut auf – nur darüber findest du deinen Beitrag. Kommentiere dort mit einem Foto deines Brotes, dann schaue ich mir dein Rezept an.', 'brotarchitekt' ); ?></p>
+									<p class="brotarchitekt-hint"><?php esc_html_e( 'Heb den Link gut auf – nur darüber findest du deinen Beitrag.', 'brotarchitekt' ); ?></p>
+									<div class="brotarchitekt-share-feedback"><?php echo Brotarchitekt_Community::feedback_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in feedback_html() ?></div>
 								</div>
 							</section>
 							<footer class="brotarchitekt-result-footer">

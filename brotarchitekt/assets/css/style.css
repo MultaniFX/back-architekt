@@ -1094,3 +1094,12 @@
 @media print {
 	.brotarchitekt-share { display: none; }
 }
+.brotarchitekt-share-feedback {
+	margin-top: 1rem;
+	padding: 0.9rem 1rem;
+	border-left: 4px solid var(--ba-accent);
+	background: var(--ba-bg-card-alt);
+	border-radius: 0 var(--ba-radius-sm) var(--ba-radius-sm) 0;
+}
+.brotarchitekt-share-feedback p { margin: 0 0 0.6rem; }
+.brotarchitekt-share-feedback p:last-child { margin-bottom: 0; }
