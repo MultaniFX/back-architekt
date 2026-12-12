@@ -77,19 +77,19 @@
 
 /* === 5c: Mehr Whitespace === */
 .brotarchitekt[data-design="v2"] .brotarchitekt-setting-cards {
-	gap: 1.5rem;
+	gap: calc(1.5 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-block {
-	padding: 1.5rem;
+	padding: calc(1.5 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-step-sub {
-	margin-bottom: 2rem;
+	margin-bottom: calc(2 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-wizard-nav {
-	margin-top: 2.5rem;
+	margin-top: calc(2.5 * var(--ba-u));
 }
 
 /* === 5d: Weichere Übergänge === */
@@ -112,28 +112,28 @@
 .brotarchitekt-time-vibe {
 	display: block;
 	text-align: center;
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted, #8b7355);
 	font-style: italic;
-	margin-top: 0.25rem;
+	margin-top: calc(0.25 * var(--ba-u));
 	min-height: 1.3em;
 }
 
 /* === 5g: Timeline-Verfeinerung === */
 .brotarchitekt[data-design="v2"] .brotarchitekt-timeline-list {
-	padding-left: 2rem;
+	padding-left: calc(2 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-timeline-list li {
-	padding-bottom: 1.5rem;
-	padding-left: 1rem;
+	padding-bottom: calc(1.5 * var(--ba-u));
+	padding-left: calc(1 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-timeline-list li::marker {
-	font-size: 1.25rem;
+	font-size: calc(1.25 * var(--ba-u));
 }
 
 .brotarchitekt[data-design="v2"] .brotarchitekt-timeline-list li::before {
-	width: 1.25rem;
-	height: 1.25rem;
+	width: calc(1.25 * var(--ba-u));
+	height: calc(1.25 * var(--ba-u));
 }

@@ -1,0 +1,551 @@
+/**
+ * Brotarchitekt – Farbwelt „blog“ (Standard ab 1.5.0)
+ * Der Rechner soll aussehen wie ein Teil von volkermampft.de, nicht wie eine
+ * eingebettete App. Deshalb übernimmt er das Vokabular des Blogs 1:1:
+ *  - Text #363940/#444, Grau #6b6e78 (lesbar, 5:1)
+ *  - Blau #0f7faf = klickbar/aktuell (wie Buttons und Menü-Unterstrich)
+ *  - Salbei #eaf1e4 mit Linie #d2dfc8 und Haken #6f9a62 = Rezeptkasten
+ *  - Inter für alles, Roboto Condensed nur für Ziffern und Uhrzeiten
+ *    (wie die Schritt-Nummern im Zubereitungskasten)
+ *  - Keine eigene Überschrift, keine Rahmen um jede Frage, kein Gelb.
+ * Wird nach style.css und style-vm.css geladen.
+ */
+
+.brotarchitekt[data-design="vm"][data-palette="blog"] {
+	--ba-text: #363940;
+	--vm-body: #444;
+	--vm-muted: #6b6e78;
+	--vm-blue: #0f7faf;
+	--vm-blue-soft: #e7f2f7;
+	--vm-box: #eaf1e4;
+	--vm-box-line: #d2dfc8;
+	--vm-box-tick: #6f9a62;
+	--vm-box-ink: #2f3a2c;
+	--vm-ink: var(--vm-blue);
+	--vm-accent: var(--vm-box-tick);
+	--vm-on-accent: #fff;
+	--vm-accent-soft: var(--vm-box);
+	--vm-mark: transparent;
+	--vm-panel: var(--vm-box);
+	--vm-line: #e6e8eb;
+	--vm-radius: 6px;
+	--vm-radius-sm: 3px;
+	--vm-font-title: var(--ba-font-head);
+
+	max-width: none;
+	min-height: 0;
+	padding: 0;
+	background: transparent;
+	font-size: 16px;
+	line-height: 1.7;
+}
+
+/* ---------- Einleitung statt eigenem Titel ---------- */
+.brotarchitekt[data-palette="blog"] .brotarchitekt-intro {
+	font-size: 17px;
+	color: var(--vm-body);
+	margin: 0 0 calc(1.75 * var(--ba-u));
+	max-width: 38em;
+}
+
+/* ---------- Fortschritt: Kreise wie die Schritt-Nummern im Zubereitungskasten ---------- */
+.brotarchitekt[data-palette="blog"] .brotarchitekt-progress {
+	border-top: 0;
+	border-bottom: 1px solid var(--vm-line);
+	padding: 0 0 calc(1 * var(--ba-u));
+	margin-bottom: calc(1 * var(--ba-u));
+}
+.brotarchitekt[data-palette="blog"] .brotarchitekt-progress-track::before {
+	top: 17px;
+	background: var(--vm-line);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-num {
+	width: 34px;
+	height: 34px;
+	font-family: var(--vm-font-label);
+	font-size: 16px;
+	font-weight: 500;
+	background: #fff;
+	border: 1px solid var(--vm-box-line);
+	color: var(--vm-muted);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step.is-active .brotarchitekt-progress-num {
+	background: var(--vm-blue);
+	border-color: var(--vm-blue);
+	color: #fff;
+	box-shadow: 0 0 0 4px #fff;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step.is-completed .brotarchitekt-progress-num {
+	background: var(--vm-box);
+	border-color: var(--vm-box-line);
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step.is-completed .brotarchitekt-progress-num::after {
+	font-size: 16px;
+	line-height: 34px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-label {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--vm-muted);
+	max-width: 9em;
+	margin-top: 6px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step.is-active .brotarchitekt-progress-label {
+	color: var(--ba-text);
+	font-weight: 600;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step.is-completed .brotarchitekt-progress-label {
+	color: var(--vm-body);
+}
+
+/* Zusammenfassung: schlichte Zeile, links */
+.brotarchitekt[data-palette="blog"] .brotarchitekt-summary-tags {
+	justify-content: flex-start;
+	margin-bottom: calc(2 * var(--ba-u));
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-tag {
+	background: #f4f5f6;
+	color: var(--vm-body);
+	font-size: 14px;
+	padding: 3px 10px;
+	border-radius: var(--vm-radius-sm);
+}
+
+/* ---------- Schritt-Überschrift wie eine Blog-Zwischenüberschrift ---------- */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-title {
+	font-family: var(--ba-font-head);
+	font-weight: 600;
+	font-size: 26px;
+	line-height: 1.25;
+	color: #000;
+	text-align: left;
+	margin: 0 0 6px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-title::after {
+	display: none;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-sub {
+	text-align: left;
+	font-size: 17px;
+	color: var(--vm-muted);
+	margin: 0 0 calc(1.25 * var(--ba-u));
+}
+
+/* ---------- Fragen: keine Rahmen, nur Trennlinien ---------- */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-card,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block {
+	background: transparent;
+	border: 0;
+	border-top: 1px solid var(--vm-line);
+	border-radius: 0;
+	padding: calc(1.4 * var(--ba-u)) 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-icon {
+	display: none;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-title,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block-label {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 18px;
+	font-weight: 600;
+	color: var(--ba-text);
+	margin-bottom: 4px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block-label {
+	margin-bottom: 12px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-optional,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block-hint,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-hint,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-desc,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card-sub,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-counter,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-skip-hint,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-field small,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-debug-toggle {
+	color: var(--vm-muted);
+	font-size: 15px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-optional {
+	font-weight: 400;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-flour-selectors label {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 14px;
+	color: var(--vm-muted);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-level-info {
+	border-left: 0;
+	border-radius: var(--vm-radius-sm);
+	background: var(--vm-box);
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-level-name,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-value {
+	color: var(--vm-box-ink);
+}
+
+/* Regler und Schalter: blau = bedienbar */
+.brotarchitekt[data-design="vm"][data-palette="blog"] input[type="range"]::-webkit-slider-thumb {
+	width: 26px;
+	height: 26px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] input[type="range"]:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 1px var(--vm-blue), 0 0 0 5px var(--vm-blue-soft);
+}
+
+/* ---------- Auswahlkarten: gewählt = Salbei mit Haken, wie abgehakte Zutaten ---------- */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-chip {
+	border: 1px solid #dfe2e6;
+	border-radius: var(--vm-radius);
+	background: #fff;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card:hover,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card:hover,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-chip:hover {
+	border-color: var(--vm-blue);
+	background: #fff;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card.is-selected,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card.is-selected,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-chip.is-selected {
+	background: var(--vm-box);
+	border-color: var(--vm-box-tick);
+	box-shadow: inset 0 0 0 1px var(--vm-box-tick);
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card.is-selected::after,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card.is-selected::after {
+	background: var(--vm-box-tick);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card-title {
+	font-size: 17px;
+	color: var(--ba-text);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card-sub {
+	font-size: 14px;
+	line-height: 1.45;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card {
+	font-size: 15px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-recommended {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 12px;
+	font-weight: 600;
+	background: var(--vm-box);
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-back-hint,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-notice {
+	background: #f4f5f6;
+	border-left: 3px solid var(--vm-box-line);
+	color: var(--vm-body);
+	font-size: 15px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-notice--warning {
+	background: #fdf6ea;
+	border-left-color: #d9a441;
+}
+
+/* Fokus sichtbar, in Blau */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card:focus-visible,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-chip:focus-visible,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-card:focus-visible,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn:focus-visible,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-step:focus-visible .brotarchitekt-progress-num {
+	outline: 3px solid var(--vm-blue);
+	outline-offset: 2px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] select:focus,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-field input:focus,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-field textarea:focus {
+	border-color: var(--vm-blue);
+	outline: 2px solid var(--vm-blue-soft);
+}
+
+/* ---------- Buttons wie im Blog (Weiterlesen, Kommentar senden) ---------- */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-cta {
+	font-family: var(--vm-font-label);
+	text-transform: uppercase !important;
+	letter-spacing: 0.03em !important;
+	font-size: 16px;
+	border-radius: var(--vm-radius-sm);
+	min-height: 48px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--primary:hover,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-cta:hover {
+	background: #0c6890;
+	border-color: #0c6890;
+	color: #fff;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--secondary,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--outline,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--footer-print {
+	border-color: #cfd3d9;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--outline:hover,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--footer-print:hover,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-btn--secondary:hover {
+	background: #fff;
+	border-color: var(--vm-blue);
+	color: var(--vm-blue);
+}
+
+/* ---------- Ergebnis: sieht aus wie ein Rezept im Blog ---------- */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-recipe-title,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-5-result .brotarchitekt-recipe-title {
+	font-size: 30px;
+	font-weight: 600;
+	color: #000;
+	text-align: left;
+}
+.brotarchitekt[data-palette="blog"] .brotarchitekt-recipe-tags {
+	justify-content: flex-start;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-recipe-tags .brotarchitekt-tag {
+	background: #f4f5f6;
+	border: 0;
+}
+/* Kennzahlen: eine ruhige Zeile statt drei Kacheln */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-cards {
+	background: transparent;
+	border: 0;
+	border-top: 1px solid var(--vm-line);
+	border-bottom: 1px solid var(--vm-line);
+	border-radius: 0;
+	gap: 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card {
+	background: transparent;
+	text-align: left;
+	padding: 14px 16px 14px 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card + .brotarchitekt-metric-card {
+	border-left: 1px solid var(--vm-line);
+	padding-left: 16px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card-icon {
+	display: none;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card-label {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 14px;
+	color: var(--vm-muted);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card-value {
+	font-family: var(--vm-font-label);
+	font-weight: 500;
+	font-size: 26px;
+	color: var(--ba-text);
+}
+
+/* Überschriften der Ergebnis-Kästen wie die H2 im Rezeptkasten */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients > h3,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline h3,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-baking h3 {
+	font-family: var(--ba-font-head);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 22px;
+	font-weight: 600;
+	color: #000;
+	border-bottom: 0;
+	padding-bottom: 0;
+	margin: 0 0 14px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients > h3::after,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline h3::after,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-baking h3::after {
+	display: none;
+}
+
+/* Zutaten = grüner Rezeptkasten */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients {
+	background: var(--vm-box);
+	color: var(--vm-box-ink);
+	border: 0;
+	border-radius: 3px;
+	padding: 24px 26px 14px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients-group h3 {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--vm-box-ink);
+	margin: 18px 0 4px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients-table td {
+	font-size: 16px;
+	color: var(--vm-box-ink);
+	padding: 7px 0;
+	border-bottom: 1px solid var(--vm-box-line);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients-table td:last-child {
+	color: var(--vm-box-ink);
+}
+
+/* Zeitplan = Zubereitungskasten; die Uhrzeit ist der Anker jeder Zeile */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline {
+	background: #fff;
+	border: 1px solid var(--vm-box-line);
+	border-radius: 6px;
+	padding: 24px 26px 10px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-list li::before {
+	background: #fff;
+	border: 2px solid var(--vm-box-tick);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-list li:last-child::before {
+	background: var(--vm-box-tick);
+	border-color: var(--vm-box-tick);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-list li::after {
+	background: var(--vm-box-line);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-content {
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--ba-text);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-list strong {
+	display: inline-block;
+	min-width: 3.2em;
+	font-family: var(--vm-font-label);
+	font-size: 22px;
+	font-weight: 500;
+	color: var(--vm-box-ink);
+	background: none;
+	padding: 0;
+	margin-right: 6px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-duration {
+	font-weight: 400;
+	font-size: 15px;
+	color: var(--vm-muted);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline-desc {
+	font-weight: 400;
+	font-size: 16px;
+	line-height: 1.65;
+	color: var(--vm-body);
+	margin-top: 2px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-baking p {
+	background: #f4f5f6;
+	font-size: 16px;
+}
+
+/* Fußleiste und Speichern-Kasten */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-result-footer,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-5-result .brotarchitekt-result-footer {
+	background: transparent;
+	justify-content: flex-start;
+	padding-left: 0;
+	padding-right: 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share {
+	background: var(--vm-box);
+	border-radius: 3px;
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-title {
+	font-family: var(--ba-font-head);
+	font-weight: 600;
+	font-size: 22px;
+	color: #000;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share p {
+	font-size: 16px;
+	color: var(--vm-box-ink);
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-field > span {
+	font-family: var(--ba-font-body);
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	font-size: 15px;
+	font-weight: 600;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-link {
+	color: var(--vm-blue);
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 1px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-share-feedback {
+	border-left-color: var(--vm-box-tick);
+}
+
+/* ---------- Handy ---------- */
+@media (max-width: 560px) {
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-label {
+		top: 40px;
+		font-size: 13px;
+	}
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-progress-track {
+		padding-bottom: 28px;
+	}
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-card,
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block {
+		padding: calc(1.15 * var(--ba-u)) 0;
+	}
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-ingredients,
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-timeline {
+		padding: 20px 16px 10px;
+	}
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-step-title {
+		font-size: 23px;
+	}
+	.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-metric-card-value {
+		font-size: 21px;
+	}
+}
+
+/* Kühlschrank-Frage: Schalter rechts neben der Frage statt verloren darunter */
+.brotarchitekt[data-design="vm"][data-palette="blog"] [data-fridge-wrap] {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] [data-fridge-wrap] .brotarchitekt-toggle {
+	margin: 0;
+	flex: none;
+}
+/* Theme-Absatzabstände in den kleinen Texten zurücknehmen */
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-setting-desc,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-level-desc,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-block-hint {
+	margin: 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-level-desc {
+	color: var(--vm-box-ink);
+	font-size: 15px;
+}
+/* "Zurück" auf Schritt 1 ist per hidden-Attribut aus; die Button-Anzeige hat das überstimmt */
+.brotarchitekt[data-palette="blog"] [hidden] {
+	display: none !important;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-card-sub {
+	margin: 4px 0 0;
+}
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-extras-counter,
+.brotarchitekt[data-design="vm"][data-palette="blog"] .brotarchitekt-skip-hint {
+	text-align: left;
+}

@@ -3,7 +3,7 @@
  * Plugin Name: Brotarchitekt – Brot-Konfigurator
  * Plugin URI: https://github.com/brotarchitekt/brotarchitekt
  * Description: Geführter Wizard zum Erstellen individueller Brotrezepte mit grammgenauen Mengen und Zeitplan.
- * Version: 1.4.2
+ * Version: 1.5.0
  * Author: Brotarchitekt
  * Text Domain: brotarchitekt
  * Domain Path: /languages
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BROTARCHITEKT_VERSION', '1.4.2' );
+define( 'BROTARCHITEKT_VERSION', '1.5.0' );
 define( 'BROTARCHITEKT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BROTARCHITEKT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -44,7 +44,7 @@ final class Brotarchitekt_Plugin {
 		add_action( 'rest_api_init', array( 'Brotarchitekt_REST', 'register_routes' ) );
 	}
 
-	public static function enqueue_assets( $design = 'vm' ) {
+	public static function enqueue_assets( $design = 'vm', $palette = 'blog' ) {
 		wp_register_style(
 			'brotarchitekt',
 			BROTARCHITEKT_PLUGIN_URL . 'assets/css/style.css',
@@ -69,6 +69,17 @@ final class Brotarchitekt_Plugin {
 				BROTARCHITEKT_VERSION
 			);
 			wp_enqueue_style( 'brotarchitekt-vm' );
+
+			// Farbwelt "blog": übernimmt Schriften, Farben und Rezeptkästen von volkermampft.de.
+			if ( 'blog' === $palette ) {
+				wp_register_style(
+					'brotarchitekt-blog',
+					BROTARCHITEKT_PLUGIN_URL . 'assets/css/style-blog.css',
+					array( 'brotarchitekt-vm' ),
+					BROTARCHITEKT_VERSION
+				);
+				wp_enqueue_style( 'brotarchitekt-blog' );
+			}
 		}
 
 		wp_register_script(
@@ -165,24 +176,30 @@ final class Brotarchitekt_Plugin {
 	}
 
 	public static function shortcode( $atts = array() ) {
-		$atts    = shortcode_atts( array( 'design' => 'vm', 'farbe' => 'salbei' ), $atts, 'brotarchitekt' );
+		$atts    = shortcode_atts( array( 'design' => 'vm', 'farbe' => 'blog', 'titel' => '' ), $atts, 'brotarchitekt' );
 		$design  = in_array( $atts['design'], array( 'v1', 'v2', 'vm' ), true ) ? $atts['design'] : 'vm';
-		$palette = in_array( $atts['farbe'], array( 'salbei', 'sauerteig', 'terrakotta', 'beere', 'grau' ), true ) ? $atts['farbe'] : 'salbei';
-		self::enqueue_assets( $design );
+		$palette = in_array( $atts['farbe'], array( 'blog', 'salbei', 'sauerteig', 'terrakotta', 'beere', 'grau' ), true ) ? $atts['farbe'] : 'blog';
+		// Im Blog ist der Seitentitel die Überschrift; der eigene Titel kommt nur noch auf Wunsch (titel="ja") oder in den alten Farbwelten.
+		$show_title = 'ja' === $atts['titel'] || ( 'blog' !== $palette && 'nein' !== $atts['titel'] );
+		self::enqueue_assets( $design, $palette );
 		ob_start();
 		?>
 		<div id="brotarchitekt-app" class="brotarchitekt" data-state="wizard"<?php if ( 'v1' !== $design ) echo ' data-design="' . esc_attr( $design ) . '"'; if ( 'vm' === $design && 'grau' !== $palette ) echo ' data-palette="' . esc_attr( $palette ) . '"'; ?>>
 			<div class="brotarchitekt-landing" data-view="landing" hidden>
-				<h1 class="brotarchitekt-hero-title"><?php esc_html_e( 'Der Brot-Architekt', 'brotarchitekt' ); ?></h1>
+				<h2 class="brotarchitekt-hero-title"><?php esc_html_e( 'Der Brot-Architekt', 'brotarchitekt' ); ?></h2>
 				<p class="brotarchitekt-hero-sub"><?php esc_html_e( 'Bau dir dein eigenes Brot — Schritt für Schritt. Grammgenaue Rezepte mit Zeitplan, perfekt abgestimmt auf deine Erfahrung.', 'brotarchitekt' ); ?></p>
 				<button type="button" class="brotarchitekt-cta" data-action="start-wizard"><?php esc_html_e( 'Los geht\'s', 'brotarchitekt' ); ?></button>
 			</div>
 
 			<div class="brotarchitekt-wizard" data-view="wizard" hidden>
+				<?php if ( ! $show_title ) : ?>
+				<p class="brotarchitekt-intro"><?php esc_html_e( 'Bau dir dein eigenes Brot, Schritt für Schritt. Du sagst, wie viel Zeit du hast und welche Mehle du nehmen willst. Der Brotarchitekt rechnet daraus grammgenaue Mengen und einen Zeitplan.', 'brotarchitekt' ); ?></p>
+				<?php else : ?>
 				<header class="brotarchitekt-wizard-header">
 					<h1 class="brotarchitekt-wizard-title"><?php esc_html_e( 'Der Brot-Architekt', 'brotarchitekt' ); ?></h1>
 					<p class="brotarchitekt-wizard-sub"><?php esc_html_e( 'Bau dir dein eigenes Brot — Schritt für Schritt.', 'brotarchitekt' ); ?></p>
 				</header>
+				<?php endif; ?>
 				<div class="brotarchitekt-progress" role="tablist">
 					<div class="brotarchitekt-progress-track">
 						<button type="button" class="brotarchitekt-progress-step is-active" data-step="1" aria-selected="true"><span class="brotarchitekt-progress-num">1</span><span class="brotarchitekt-progress-label"><?php esc_html_e( 'Zeit & Erfahrung', 'brotarchitekt' ); ?></span></button>
@@ -412,7 +429,7 @@ final class Brotarchitekt_Plugin {
 
 			<div class="brotarchitekt-result" data-view="result" hidden>
 				<div class="brotarchitekt-result-header">
-					<h1 class="brotarchitekt-recipe-title" data-recipe-title></h1>
+					<h2 class="brotarchitekt-recipe-title" data-recipe-title></h2>
 					<div class="brotarchitekt-recipe-tags" data-recipe-meta></div>
 					<div class="brotarchitekt-metric-cards" data-recipe-teaser></div>
 				</div>

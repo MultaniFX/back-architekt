@@ -23,9 +23,11 @@
 }
 
 .brotarchitekt {
+	/* Basisgröße fest am Plugin statt am Theme: Foodica setzt html auf 10px, dadurch war alles in rem um ein Drittel zu klein */
+	--ba-u: 16px;
 	max-width: 960px;
 	margin: 0 auto;
-	padding: 1.5rem;
+	padding: calc(1.5 * var(--ba-u));
 	font-family: var(--ba-font-body);
 	color: var(--ba-text);
 	background: var(--ba-bg);
@@ -49,32 +51,32 @@
 }
 
 @media (min-width: 768px) {
-	.brotarchitekt { padding: 2rem; }
+	.brotarchitekt { padding: calc(2 * var(--ba-u)); }
 }
 
 /* ========== Landing ========== */
 .brotarchitekt-landing {
 	text-align: center;
-	padding: 3rem 1rem;
+	padding: calc(3 * var(--ba-u)) calc(1 * var(--ba-u));
 }
 .brotarchitekt-hero-title {
 	font-family: var(--ba-font-head);
-	font-size: clamp(1.75rem, 4vw, 2.5rem);
+	font-size: clamp(calc(1.75 * var(--ba-u)), 4vw, calc(2.5 * var(--ba-u)));
 	color: var(--ba-primary-dark);
-	margin: 0 0 0.75rem;
+	margin: 0 0 calc(0.75 * var(--ba-u));
 	line-height: 1.2;
 }
 .brotarchitekt-hero-sub {
 	color: var(--ba-text-muted);
-	font-size: 1.05rem;
+	font-size: calc(1.05 * var(--ba-u));
 	max-width: 520px;
-	margin: 0 auto 2rem;
+	margin: 0 auto calc(2 * var(--ba-u));
 	line-height: 1.5;
 }
 .brotarchitekt-cta {
 	display: inline-block;
-	padding: 0.9rem 2rem;
-	font-size: 1.1rem;
+	padding: calc(0.9 * var(--ba-u)) calc(2 * var(--ba-u));
+	font-size: calc(1.1 * var(--ba-u));
 	font-weight: 600;
 	color: #fff;
 	background: var(--ba-accent);
@@ -92,23 +94,23 @@
 /* ========== Wizard Header ========== */
 .brotarchitekt-wizard-header {
 	text-align: center;
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-wizard-title {
 	font-family: var(--ba-font-head);
-	font-size: 1.5rem;
+	font-size: calc(1.5 * var(--ba-u));
 	color: var(--ba-primary-dark);
-	margin: 0 0 0.25rem;
+	margin: 0 0 calc(0.25 * var(--ba-u));
 }
 .brotarchitekt-wizard-sub {
 	color: var(--ba-text-muted);
-	font-size: 0.95rem;
+	font-size: calc(0.95 * var(--ba-u));
 	margin: 0;
 }
 
 /* ========== Progress (wie Screens: Linie + 4 Schritte) ========== */
 .brotarchitekt-progress {
-	margin-bottom: 1rem;
+	margin-bottom: calc(1 * var(--ba-u));
 }
 .brotarchitekt-progress-track {
 	display: flex;
@@ -120,7 +122,7 @@
 .brotarchitekt-progress-track::before {
 	content: '';
 	position: absolute;
-	top: 1rem;
+	top: calc(1 * var(--ba-u));
 	left: 0;
 	right: 0;
 	height: 2px;
@@ -131,7 +133,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.35rem;
+	gap: calc(0.35 * var(--ba-u));
 	position: relative;
 	z-index: 1;
 	background: none;
@@ -141,21 +143,21 @@
 	font-family: inherit;
 }
 .brotarchitekt-progress-num {
-	width: 2rem;
-	height: 2rem;
+	width: calc(2 * var(--ba-u));
+	height: calc(2 * var(--ba-u));
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-weight: 700;
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	background: var(--ba-bg-card);
 	color: var(--ba-text-muted);
 	border: 2px solid var(--ba-secondary);
 	transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
 .brotarchitekt-progress-label {
-	font-size: 0.75rem;
+	font-size: calc(0.75 * var(--ba-u));
 	color: var(--ba-text-muted);
 	text-align: center;
 	max-width: 5.5em;
@@ -181,9 +183,9 @@
 }
 .brotarchitekt-progress-step.is-completed .brotarchitekt-progress-num::after {
 	content: '✓';
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	display: block;
-	line-height: 2rem;
+	line-height: calc(2 * var(--ba-u));
 }
 .brotarchitekt-progress-step.is-completed .brotarchitekt-progress-label {
 	color: var(--ba-text);
@@ -193,18 +195,18 @@
 .brotarchitekt-summary-tags {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	gap: calc(0.5 * var(--ba-u));
 	justify-content: center;
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-tag {
 	display: inline-block;
-	padding: 0.35rem 0.75rem;
+	padding: calc(0.35 * var(--ba-u)) calc(0.75 * var(--ba-u));
 	background: var(--ba-bg-card);
 	color: var(--ba-text);
 	border: 1px solid var(--ba-secondary);
 	border-radius: 999px;
-	font-size: 0.85rem;
+	font-size: calc(0.85 * var(--ba-u));
 }
 
 /* ========== Steps: Eine Seite pro Schritt ========== */
@@ -221,45 +223,45 @@
 }
 .brotarchitekt-step-title {
 	font-family: var(--ba-font-head);
-	font-size: clamp(1.5rem, 3vw, 2rem);
+	font-size: clamp(calc(1.5 * var(--ba-u)), 3vw, calc(2 * var(--ba-u)));
 	font-weight: 700;
 	color: var(--ba-text);
-	margin: 0 0 0.25rem;
+	margin: 0 0 calc(0.25 * var(--ba-u));
 	text-align: center;
 }
 .brotarchitekt-step-sub {
 	color: var(--ba-text-muted);
-	font-size: 1rem;
-	margin: 0 0 1.5rem;
+	font-size: calc(1 * var(--ba-u));
+	margin: 0 0 calc(1.5 * var(--ba-u));
 	text-align: center;
 }
 
 /* ========== Schritt 5: Rezept (Empty / Result) ========== */
 .brotarchitekt-step-5-empty {
 	text-align: center;
-	padding: 2rem 1rem;
+	padding: calc(2 * var(--ba-u)) calc(1 * var(--ba-u));
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-step-5-cta {
 	color: var(--ba-text-muted);
-	font-size: 1rem;
-	margin: 0 0 1.5rem;
+	font-size: calc(1 * var(--ba-u));
+	margin: 0 0 calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-step-5-result .brotarchitekt-result-header {
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-step-5-result .brotarchitekt-recipe-title {
-	font-size: 1.5rem;
-	margin: 0 0 0.5rem;
+	font-size: calc(1.5 * var(--ba-u));
+	margin: 0 0 calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-step-5-result .brotarchitekt-result-footer {
-	margin-top: 2rem;
-	padding-top: 1.5rem;
+	margin-top: calc(2 * var(--ba-u));
+	padding-top: calc(1.5 * var(--ba-u));
 	border-top: 1px solid var(--ba-secondary);
 	display: flex;
-	gap: 1rem;
+	gap: calc(1 * var(--ba-u));
 	flex-wrap: wrap;
 }
 
@@ -267,40 +269,40 @@
 .brotarchitekt-setting-cards {
 	display: flex;
 	flex-direction: column;
-	gap: 1rem;
-	margin-bottom: 1.5rem;
+	gap: calc(1 * var(--ba-u));
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-setting-card {
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
-	padding: 1.25rem;
+	padding: calc(1.25 * var(--ba-u));
 	box-shadow: var(--ba-shadow);
 }
 .brotarchitekt-setting-card-head {
 	display: flex;
 	align-items: flex-start;
-	gap: 1rem;
-	margin-bottom: 1rem;
+	gap: calc(1 * var(--ba-u));
+	margin-bottom: calc(1 * var(--ba-u));
 }
 .brotarchitekt-setting-icon {
-	width: 2.5rem;
-	height: 2.5rem;
+	width: calc(2.5 * var(--ba-u));
+	height: calc(2.5 * var(--ba-u));
 	border-radius: 50%;
 	background: var(--ba-accent);
 	color: #fff;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 1.25rem;
+	font-size: calc(1.25 * var(--ba-u));
 	flex-shrink: 0;
 }
 .brotarchitekt-setting-title {
-	font-size: 1.1rem;
+	font-size: calc(1.1 * var(--ba-u));
 	font-weight: 700;
-	margin: 0 0 0.2rem;
+	margin: 0 0 calc(0.2 * var(--ba-u));
 }
 .brotarchitekt-setting-desc {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
 	margin: 0;
 }
@@ -308,35 +310,35 @@
 	width: 100%;
 	height: 8px;
 	accent-color: var(--ba-accent);
-	margin: 0.5rem 0;
+	margin: calc(0.5 * var(--ba-u)) 0;
 }
 .brotarchitekt-setting-value {
 	display: block;
-	font-size: clamp(1.5rem, 3vw, 2rem);
+	font-size: clamp(calc(1.5 * var(--ba-u)), 3vw, calc(2 * var(--ba-u)));
 	font-weight: 700;
 	color: var(--ba-accent);
-	margin-top: 0.5rem;
+	margin-top: calc(0.5 * var(--ba-u));
 	text-align: center;
 }
 .brotarchitekt-setting-card .brotarchitekt-toggle {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 0.75rem;
+	gap: calc(0.75 * var(--ba-u));
 }
 .brotarchitekt-level-info {
 	background: var(--ba-bg-card-alt);
 	border-radius: var(--ba-radius-sm);
-	padding: 0.75rem 1rem;
-	margin-top: 0.75rem;
+	padding: calc(0.75 * var(--ba-u)) calc(1 * var(--ba-u));
+	margin-top: calc(0.75 * var(--ba-u));
 }
 .brotarchitekt-level-name {
 	display: block;
-	font-size: 1rem;
-	margin-bottom: 0.2rem;
+	font-size: calc(1 * var(--ba-u));
+	margin-bottom: calc(0.2 * var(--ba-u));
 }
 .brotarchitekt-level-desc {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
 	margin: 0;
 }
@@ -383,20 +385,20 @@
 .brotarchitekt-block {
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
-	padding: 1.25rem;
-	margin-bottom: 1rem;
+	padding: calc(1.25 * var(--ba-u));
+	margin-bottom: calc(1 * var(--ba-u));
 }
 .brotarchitekt-block-label {
 	display: block;
 	font-weight: 700;
-	font-size: 1rem;
-	margin-bottom: 0.5rem;
+	font-size: calc(1 * var(--ba-u));
+	margin-bottom: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-block-hint,
 .brotarchitekt-hint {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin: 0.35rem 0 0;
+	margin: calc(0.35 * var(--ba-u)) 0 0;
 }
 .brotarchitekt-optional {
 	font-weight: 400;
@@ -407,7 +409,7 @@
 .brotarchitekt-cards {
 	display: grid;
 	grid-template-columns: 1fr;
-	gap: 0.75rem;
+	gap: calc(0.75 * var(--ba-u));
 }
 @media (min-width: 600px) {
 	.brotarchitekt-cards { grid-template-columns: repeat(3, 1fr); }
@@ -418,7 +420,7 @@
 	align-items: center;
 	justify-content: flex-start;
 	min-height: 80px;
-	padding: 1rem;
+	padding: calc(1 * var(--ba-u));
 	background: var(--ba-bg-card-alt);
 	border: 2px solid var(--ba-secondary);
 	border-radius: var(--ba-radius);
@@ -435,26 +437,26 @@
 	background: rgba(196, 92, 38, 0.08);
 }
 .brotarchitekt-card-icon {
-	font-size: 1.5rem;
-	margin-bottom: 0.35rem;
+	font-size: calc(1.5 * var(--ba-u));
+	margin-bottom: calc(0.35 * var(--ba-u));
 }
 .brotarchitekt-card-title {
 	font-weight: 700;
-	font-size: 1rem;
+	font-size: calc(1 * var(--ba-u));
 }
 .brotarchitekt-card-sub {
-	font-size: 0.8rem;
+	font-size: calc(0.8 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin-top: 0.2rem;
+	margin-top: calc(0.2 * var(--ba-u));
 }
 .brotarchitekt-recommended {
 	display: inline-block;
-	margin-top: 0.5rem;
-	padding: 0.2rem 0.5rem;
+	margin-top: calc(0.5 * var(--ba-u));
+	padding: calc(0.2 * var(--ba-u)) calc(0.5 * var(--ba-u));
 	background: var(--ba-accent);
 	color: #fff;
 	border-radius: 999px;
-	font-size: 0.75rem;
+	font-size: calc(0.75 * var(--ba-u));
 	font-weight: 600;
 }
 
@@ -468,36 +470,36 @@
 	text-align: left;
 	position: relative;
 	min-height: auto;
-	gap: 1rem;
-	padding: 1.25rem;
+	gap: calc(1 * var(--ba-u));
+	padding: calc(1.25 * var(--ba-u));
 	flex-wrap: wrap;
 }
 .brotarchitekt-cards--back .brotarchitekt-card-icon {
-	font-size: 2rem;
+	font-size: calc(2 * var(--ba-u));
 	margin-bottom: 0;
 	flex-shrink: 0;
 }
 .brotarchitekt-cards--back .brotarchitekt-card-title {
-	font-size: 1.05rem;
-	width: calc(100% - 4rem);
+	font-size: calc(1.05 * var(--ba-u));
+	width: calc(100% - calc(4 * var(--ba-u)));
 }
 .brotarchitekt-cards--back .brotarchitekt-card-sub {
 	width: 100%;
-	padding-left: 3rem;
+	padding-left: calc(3 * var(--ba-u));
 }
 .brotarchitekt-card--back .brotarchitekt-recommended {
 	position: absolute;
-	top: 0.75rem;
-	right: 0.75rem;
+	top: calc(0.75 * var(--ba-u));
+	right: calc(0.75 * var(--ba-u));
 	margin: 0;
 }
 .brotarchitekt-back-hint {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin: 1rem 0 0;
+	margin: calc(1 * var(--ba-u)) 0 0;
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
-	padding: 1rem 1.25rem;
+	padding: calc(1 * var(--ba-u)) calc(1.25 * var(--ba-u));
 	line-height: 1.5;
 }
 
@@ -505,31 +507,31 @@
 .brotarchitekt-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	gap: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-chips--sourdough .brotarchitekt-chip {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
 	text-align: left;
-	padding: 0.6rem 0.9rem;
+	padding: calc(0.6 * var(--ba-u)) calc(0.9 * var(--ba-u));
 }
 .brotarchitekt-chip-title {
 	font-weight: 600;
-	font-size: 0.95rem;
+	font-size: calc(0.95 * var(--ba-u));
 }
 .brotarchitekt-chip-sub {
-	font-size: 0.8rem;
+	font-size: calc(0.8 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin-top: 0.15rem;
+	margin-top: calc(0.15 * var(--ba-u));
 }
 .brotarchitekt-chip {
-	padding: 0.5rem 1rem;
+	padding: calc(0.5 * var(--ba-u)) calc(1 * var(--ba-u));
 	background: var(--ba-bg-card-alt);
 	border: 2px solid var(--ba-secondary);
 	border-radius: var(--ba-radius-sm);
 	cursor: pointer;
-	font-size: 0.95rem;
+	font-size: calc(0.95 * var(--ba-u));
 	transition: border-color 0.2s, background 0.2s;
 	font-family: inherit;
 }
@@ -549,13 +551,13 @@
 }
 
 .brotarchitekt-field--toggle-row {
-	margin-top: 1rem;
+	margin-top: calc(1 * var(--ba-u));
 }
 .brotarchitekt-toggle-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 1rem;
+	gap: calc(1 * var(--ba-u));
 	cursor: pointer;
 }
 
@@ -564,8 +566,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 1rem;
-	margin: 0.5rem 0;
+	gap: calc(1 * var(--ba-u));
+	margin: calc(0.5 * var(--ba-u)) 0;
 }
 .brotarchitekt-stepper-btn {
 	width: 48px;
@@ -573,7 +575,7 @@
 	border-radius: 50%;
 	border: 2px solid var(--ba-secondary);
 	background: var(--ba-bg-card-alt);
-	font-size: 1.5rem;
+	font-size: calc(1.5 * var(--ba-u));
 	cursor: pointer;
 	color: var(--ba-primary);
 	transition: background 0.2s;
@@ -586,14 +588,14 @@
 	background: var(--ba-secondary);
 }
 .brotarchitekt-stepper-value {
-	font-size: 2rem;
+	font-size: calc(2 * var(--ba-u));
 	font-weight: 700;
 	min-width: 3ch;
 	text-align: center;
 	color: var(--ba-accent);
 }
 .brotarchitekt-stepper-unit {
-	font-size: 1.25rem;
+	font-size: calc(1.25 * var(--ba-u));
 	color: var(--ba-text-muted);
 }
 
@@ -601,17 +603,17 @@
 .brotarchitekt-flour-selectors {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
-	margin-top: 0.5rem;
+	gap: calc(0.75 * var(--ba-u));
+	margin-top: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-flour-selectors .brotarchitekt-field { margin-bottom: 0; }
 .brotarchitekt-select {
 	width: 100%;
-	padding: 0.6rem 0.75rem;
+	padding: calc(0.6 * var(--ba-u)) calc(0.75 * var(--ba-u));
 	border: 2px solid var(--ba-secondary);
 	border-radius: var(--ba-radius-sm);
 	background: var(--ba-bg-card-alt);
-	font-size: 1rem;
+	font-size: calc(1 * var(--ba-u));
 	color: var(--ba-text);
 }
 
@@ -619,15 +621,15 @@
 .brotarchitekt-extras-grid {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 0.75rem;
-	margin-bottom: 1rem;
+	gap: calc(0.75 * var(--ba-u));
+	margin-bottom: calc(1 * var(--ba-u));
 }
 .brotarchitekt-extras-card {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 1rem;
+	padding: calc(1 * var(--ba-u));
 	background: var(--ba-bg-card);
 	border: 2px solid rgba(196, 92, 38, 0.3);
 	border-radius: var(--ba-radius);
@@ -644,21 +646,21 @@
 	background: rgba(196, 92, 38, 0.08);
 }
 .brotarchitekt-extras-card-icon {
-	font-size: 1.75rem;
-	margin-bottom: 0.35rem;
+	font-size: calc(1.75 * var(--ba-u));
+	margin-bottom: calc(0.35 * var(--ba-u));
 }
 .brotarchitekt-extras-card span:last-child {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	font-weight: 500;
 }
 .brotarchitekt-extras-counter {
-	font-size: 0.95rem;
+	font-size: calc(0.95 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin: 0 0 0.5rem;
+	margin: 0 0 calc(0.5 * var(--ba-u));
 	text-align: center;
 }
 .brotarchitekt-skip-hint {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
 	margin: 0;
 	text-align: center;
@@ -667,10 +669,10 @@
 
 /* Notices */
 .brotarchitekt-notice {
-	padding: 0.75rem 1rem;
+	padding: calc(0.75 * var(--ba-u)) calc(1 * var(--ba-u));
 	border-radius: var(--ba-radius-sm);
-	margin: 0.75rem 0 0;
-	font-size: 0.95rem;
+	margin: calc(0.75 * var(--ba-u)) 0 0;
+	font-size: calc(0.95 * var(--ba-u));
 }
 .brotarchitekt-notice--warning {
 	background: rgba(184, 134, 11, 0.15);
@@ -691,10 +693,10 @@
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	margin-top: 2rem;
-	padding-top: 1.5rem;
+	margin-top: calc(2 * var(--ba-u));
+	padding-top: calc(1.5 * var(--ba-u));
 	border-top: 1px solid var(--ba-secondary);
-	gap: 1rem;
+	gap: calc(1 * var(--ba-u));
 }
 /* Wenn "Zurück" hidden → "Weiter" volle Breite (Screen 1) */
 .brotarchitekt-wizard-nav [data-action="prev"][hidden] + [data-action="next"] {
@@ -702,18 +704,18 @@
 	justify-content: center;
 }
 .brotarchitekt-btn {
-	padding: 0.75rem 1.5rem;
+	padding: calc(0.75 * var(--ba-u)) calc(1.5 * var(--ba-u));
 	min-height: 48px;
 	border: none;
 	border-radius: var(--ba-radius);
-	font-size: 1rem;
+	font-size: calc(1 * var(--ba-u));
 	font-weight: 600;
 	cursor: pointer;
 	transition: background 0.2s;
 	font-family: inherit;
 	display: inline-flex;
 	align-items: center;
-	gap: 0.5rem;
+	gap: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-btn--primary {
 	background: var(--ba-accent);
@@ -734,21 +736,21 @@
 
 /* ========== Ergebnis: Header, Tags, Metrik-Karten ========== */
 .brotarchitekt-result-header {
-	margin-bottom: 2rem;
+	margin-bottom: calc(2 * var(--ba-u));
 }
 .brotarchitekt-recipe-title {
 	font-family: var(--ba-font-head);
-	font-size: clamp(1.5rem, 3vw, 2rem);
+	font-size: clamp(calc(1.5 * var(--ba-u)), 3vw, calc(2 * var(--ba-u)));
 	color: var(--ba-text);
-	margin: 0 0 1rem;
+	margin: 0 0 calc(1 * var(--ba-u));
 	text-align: center;
 }
 .brotarchitekt-recipe-tags {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	gap: calc(0.5 * var(--ba-u));
 	justify-content: center;
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 /* Alle Rezept-Tags dunkel gefüllt (wie Screen 5) */
 .brotarchitekt-recipe-tags .brotarchitekt-tag {
@@ -759,27 +761,27 @@
 .brotarchitekt-metric-cards {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 1rem;
-	margin-bottom: 2rem;
+	gap: calc(1 * var(--ba-u));
+	margin-bottom: calc(2 * var(--ba-u));
 }
 .brotarchitekt-metric-card {
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
-	padding: 1.25rem;
+	padding: calc(1.25 * var(--ba-u));
 	text-align: center;
 	box-shadow: var(--ba-shadow);
 }
 .brotarchitekt-metric-card-icon {
-	font-size: 1.5rem;
-	margin-bottom: 0.5rem;
+	font-size: calc(1.5 * var(--ba-u));
+	margin-bottom: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-metric-card-label {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin: 0 0 0.25rem;
+	margin: 0 0 calc(0.25 * var(--ba-u));
 }
 .brotarchitekt-metric-card-value {
-	font-size: 1.5rem;
+	font-size: calc(1.5 * var(--ba-u));
 	font-weight: 700;
 	color: var(--ba-text);
 	font-variant-numeric: tabular-nums;
@@ -790,27 +792,27 @@
 .brotarchitekt-ingredients {
 	background: var(--ba-bg-card-alt);
 	border-radius: var(--ba-radius);
-	padding: 1.5rem;
+	padding: calc(1.5 * var(--ba-u));
 	box-shadow: var(--ba-shadow);
 }
 .brotarchitekt-ingredients > h3 {
 	font-family: var(--ba-font-head);
-	font-size: 1.25rem;
+	font-size: calc(1.25 * var(--ba-u));
 	font-weight: 700;
-	margin: 0 0 1.25rem;
+	margin: 0 0 calc(1.25 * var(--ba-u));
 }
 .brotarchitekt-ingredients-group {
-	margin-bottom: 1.5rem;
+	margin-bottom: calc(1.5 * var(--ba-u));
 }
 .brotarchitekt-ingredients-group:last-child {
 	margin-bottom: 0;
 }
 .brotarchitekt-ingredients-group h3 {
-	font-size: 0.85rem;
+	font-size: calc(0.85 * var(--ba-u));
 	font-weight: 700;
 	letter-spacing: 0.05em;
 	color: var(--ba-accent);
-	margin: 0 0 0.75rem;
+	margin: 0 0 calc(0.75 * var(--ba-u));
 	text-transform: uppercase;
 }
 .brotarchitekt-ingredients-table {
@@ -818,7 +820,7 @@
 	border-collapse: collapse;
 }
 .brotarchitekt-ingredients-table td {
-	padding: 0.5rem 0.75rem 0.5rem 0;
+	padding: calc(0.5 * var(--ba-u)) calc(0.75 * var(--ba-u)) calc(0.5 * var(--ba-u)) 0;
 	border-bottom: 1px solid var(--ba-secondary);
 }
 .brotarchitekt-ingredients-table td:last-child {
@@ -829,9 +831,9 @@
 
 /* ========== Zeitplan (vertikal, Kreis + Linie links, wie Screen 6) ========== */
 .brotarchitekt-timeline h3 {
-	font-size: 1.25rem;
+	font-size: calc(1.25 * var(--ba-u));
 	font-weight: 700;
-	margin: 0 0 1rem;
+	margin: 0 0 calc(1 * var(--ba-u));
 }
 .brotarchitekt-timeline-list {
 	list-style: none;
@@ -841,37 +843,37 @@
 }
 .brotarchitekt-timeline-list li {
 	display: flex;
-	gap: 1rem;
-	padding-bottom: 1.25rem;
+	gap: calc(1 * var(--ba-u));
+	padding-bottom: calc(1.25 * var(--ba-u));
 	align-items: flex-start;
 	position: relative;
-	padding-left: 2rem;
+	padding-left: calc(2 * var(--ba-u));
 }
 /* Vertikale Verbindungslinie */
 .brotarchitekt-timeline-list li::before {
 	content: '';
 	position: absolute;
-	left: 0.4375rem;
+	left: calc(0.4375 * var(--ba-u));
 	top: 0;
 	bottom: 0;
 	width: 2px;
 	background: var(--ba-accent-light);
 }
 .brotarchitekt-timeline-list li:first-child::before {
-	top: 0.5rem;
+	top: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-timeline-list li:last-child::before {
 	bottom: auto;
-	height: 0.5rem;
+	height: calc(0.5 * var(--ba-u));
 }
 /* Kreise auf der Linie */
 .brotarchitekt-timeline-list li::after {
 	content: '';
 	position: absolute;
 	left: 0;
-	top: 0.2rem;
-	width: 1rem;
-	height: 1rem;
+	top: calc(0.2 * var(--ba-u));
+	width: calc(1 * var(--ba-u));
+	height: calc(1 * var(--ba-u));
 	border-radius: 50%;
 	border: 2px solid var(--ba-accent-light);
 	background: var(--ba-bg);
@@ -887,29 +889,29 @@
 /* Uhrzeit in Orange */
 .brotarchitekt-timeline-list strong {
 	display: inline-block;
-	margin-right: 0.35rem;
+	margin-right: calc(0.35 * var(--ba-u));
 	color: var(--ba-accent);
 }
 .brotarchitekt-timeline-duration {
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
 	font-weight: 400;
 }
 .brotarchitekt-timeline-desc {
 	display: block;
-	font-size: 0.9rem;
+	font-size: calc(0.9 * var(--ba-u));
 	color: var(--ba-text-muted);
-	margin-top: 0.35rem;
+	margin-top: calc(0.35 * var(--ba-u));
 	line-height: 1.45;
 }
 
 /* Baking */
 .brotarchitekt-result-body section {
-	margin-bottom: 2rem;
+	margin-bottom: calc(2 * var(--ba-u));
 }
 .brotarchitekt-baking h3 {
-	font-size: 1.2rem;
-	margin: 0 0 0.5rem;
+	font-size: calc(1.2 * var(--ba-u));
+	margin: 0 0 calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-baking p {
 	margin: 0;
@@ -920,19 +922,19 @@
 .brotarchitekt-result-footer {
 	background: var(--ba-footer);
 	color: #fff;
-	margin: 2rem -1.5rem -1.5rem;
-	padding: 1.25rem 1.5rem;
+	margin: calc(2 * var(--ba-u)) calc(-1.5 * var(--ba-u)) calc(-1.5 * var(--ba-u));
+	padding: calc(1.25 * var(--ba-u)) calc(1.5 * var(--ba-u));
 	display: flex;
 	justify-content: center;
-	gap: 1rem;
+	gap: calc(1 * var(--ba-u));
 	flex-wrap: wrap;
 }
 @media (min-width: 768px) {
 	.brotarchitekt-result-footer {
-		margin-left: -2rem;
-		margin-right: -2rem;
-		padding-left: 2rem;
-		padding-right: 2rem;
+		margin-left: calc(-2 * var(--ba-u));
+		margin-right: calc(-2 * var(--ba-u));
+		padding-left: calc(2 * var(--ba-u));
+		padding-right: calc(2 * var(--ba-u));
 	}
 }
 .brotarchitekt-btn--outline {
@@ -956,7 +958,7 @@
 .brotarchitekt-loading,
 .brotarchitekt-error {
 	text-align: center;
-	padding: 2rem;
+	padding: calc(2 * var(--ba-u));
 }
 .brotarchitekt-error {
 	color: #a03030;
@@ -981,31 +983,31 @@
 
 /* ── Debug-Bereich ── */
 .brotarchitekt-debug {
-	margin-top: 2rem;
+	margin-top: calc(2 * var(--ba-u));
 	border-top: 2px dashed var(--ba-secondary);
-	padding-top: 1rem;
+	padding-top: calc(1 * var(--ba-u));
 }
 .brotarchitekt-debug-toggle {
 	cursor: pointer;
 	font-weight: 600;
 	color: var(--ba-text-muted);
-	font-size: 0.9rem;
-	padding: 0.5rem 0;
+	font-size: calc(0.9 * var(--ba-u));
+	padding: calc(0.5 * var(--ba-u)) 0;
 }
 .brotarchitekt-debug-content {
-	margin-top: 1rem;
+	margin-top: calc(1 * var(--ba-u));
 }
 .brotarchitekt-debug-content h4 {
-	margin: 1.2rem 0 0.5rem;
+	margin: calc(1.2 * var(--ba-u)) 0 calc(0.5 * var(--ba-u));
 	color: var(--ba-primary);
-	font-size: 0.85rem;
+	font-size: calc(0.85 * var(--ba-u));
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
 .brotarchitekt-debug-table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 0.8rem;
+	font-size: calc(0.8 * var(--ba-u));
 	line-height: 1.4;
 }
 .brotarchitekt-debug-table td,
@@ -1030,19 +1032,19 @@
 
 /* ========== Rezept als Blogbeitrag speichern ========== */
 .brotarchitekt-share {
-	margin: 1.5rem 0;
-	padding: 1.25rem;
+	margin: calc(1.5 * var(--ba-u)) 0;
+	padding: calc(1.25 * var(--ba-u));
 	background: var(--ba-bg-card);
 	border-radius: var(--ba-radius);
 }
 .brotarchitekt-share-title {
 	font-family: var(--ba-font-head);
-	margin: 0 0 0.5rem;
+	margin: 0 0 calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-share-form {
 	display: grid;
-	gap: 0.9rem;
-	margin-top: 0.5rem;
+	gap: calc(0.9 * var(--ba-u));
+	margin-top: calc(0.5 * var(--ba-u));
 }
 .brotarchitekt-share-form[hidden],
 .brotarchitekt-share-done[hidden],
@@ -1051,14 +1053,14 @@
 }
 .brotarchitekt-share-field {
 	display: grid;
-	gap: 0.3rem;
+	gap: calc(0.3 * var(--ba-u));
 	font-weight: 600;
 }
 .brotarchitekt-share-field input,
 .brotarchitekt-share-field textarea {
 	font: inherit;
 	font-weight: 400;
-	padding: 0.65rem 0.8rem;
+	padding: calc(0.65 * var(--ba-u)) calc(0.8 * var(--ba-u));
 	min-height: 44px;
 	border: 1px solid var(--ba-secondary);
 	border-radius: var(--ba-radius-sm);
@@ -1085,7 +1087,7 @@
 .brotarchitekt-share-actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.75rem;
+	gap: calc(0.75 * var(--ba-u));
 }
 .brotarchitekt-share-link {
 	word-break: break-all;
@@ -1095,11 +1097,11 @@
 	.brotarchitekt-share { display: none; }
 }
 .brotarchitekt-share-feedback {
-	margin-top: 1rem;
-	padding: 0.9rem 1rem;
+	margin-top: calc(1 * var(--ba-u));
+	padding: calc(0.9 * var(--ba-u)) calc(1 * var(--ba-u));
 	border-left: 4px solid var(--ba-accent);
 	background: var(--ba-bg-card-alt);
 	border-radius: 0 var(--ba-radius-sm) var(--ba-radius-sm) 0;
 }
-.brotarchitekt-share-feedback p { margin: 0 0 0.6rem; }
+.brotarchitekt-share-feedback p { margin: 0 0 calc(0.6 * var(--ba-u)); }
 .brotarchitekt-share-feedback p:last-child { margin-bottom: 0; }
