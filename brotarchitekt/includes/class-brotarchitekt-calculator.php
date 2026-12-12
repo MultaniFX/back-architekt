@@ -120,7 +120,7 @@ class Brotarchitekt_Calculator {
 	/**
 	 * Dynamischer Rezeptname (Regelwerk Abschnitt 8).
 	 *
-	 * Schema: [Geschwindigkeit] [Hauptmehl][-Mischbrot/brot] [mit Extras]
+	 * Schema: [Geschwindigkeit] [Hauptmehl]brot | Mischbrot [mit Extras im Dativ]
 	 */
 	private function get_recipe_name( Brotarchitekt_Recipe_Context $ctx ): string {
 		$h = (int) $ctx->input['timeBudget'];
@@ -131,33 +131,39 @@ class Brotarchitekt_Calculator {
 			$speed = __( 'Langsam geführtes', 'brotarchitekt' );
 		}
 
-		$main = array_filter( (array) $ctx->input['mainFlours'] );
-		$flour_names = array();
-		$flours_js = Brotarchitekt_Data::get_flours_for_js();
-		foreach ( $main as $id ) {
-			foreach ( $flours_js as $f ) {
-				if ( $f['id'] === $id ) {
-					$flour_names[] = $f['label'];
-					break;
-				}
+		// Deutsche Zusammensetzung statt Bindestrich: "Weizenbrot", "Dinkelvollkornbrot", "Mischbrot".
+		$main   = array_values( array_filter( (array) $ctx->input['mainFlours'] ) );
+		$flours = Brotarchitekt_Data::get_flours();
+		if ( count( $main ) === 1 ) {
+			$parts = explode( '_', (string) $main[0], 2 );
+			$grain = $flours[ $parts[0] ]['name'] ?? '';
+			$type  = $parts[1] ?? '';
+			// "Semola (Hartweizen)" -> "Hartweizen", "Kamut/Khorasan" -> "Kamut"
+			if ( preg_match( '/\(([^)]+)\)/', $grain, $m ) ) {
+				$grain = $m[1];
 			}
+			$grain = trim( explode( '/', $grain )[0] );
+			$bread = 'Vollkorn' === $type ? __( 'vollkornbrot', 'brotarchitekt' ) : __( 'brot', 'brotarchitekt' );
+			$bread_part = '' !== $grain ? $grain . $bread : __( 'Brot', 'brotarchitekt' );
+		} else {
+			$bread_part = __( 'Mischbrot', 'brotarchitekt' );
 		}
 
-		$flour_part = count( $flour_names ) === 1
-			? preg_replace( '/\s+\d+$/', '', $flour_names[0] )
-			: __( 'Mischbrot', 'brotarchitekt' );
-
-		$name = trim( $speed . ' ' . $flour_part . '-' . __( 'brot', 'brotarchitekt' ) );
+		$name = trim( $speed . ' ' . $bread_part );
 
 		$extras = (array) $ctx->input['extras'];
 		if ( ! empty( $extras ) ) {
 			$extra_names = array();
 			foreach ( Brotarchitekt_Data::get_extras() as $key => $data ) {
 				if ( in_array( $key, $extras, true ) ) {
-					$extra_names[] = $data['name'];
+					// Dativ nach "mit": "Kürbiskerne" -> "Kürbiskernen"; Klammerzusatz weglassen
+					$n = trim( preg_replace( '/\s*\(.*\)$/', '', $data['name'] ) );
+					$extra_names[] = preg_replace( '/kerne$/u', 'kernen', $n );
 				}
 			}
-			$name .= ' ' . __( 'mit', 'brotarchitekt' ) . ' ' . implode( __( ' und ', 'brotarchitekt' ), $extra_names );
+			$last  = array_pop( $extra_names );
+			$list  = $extra_names ? implode( ', ', $extra_names ) . ' ' . __( 'und', 'brotarchitekt' ) . ' ' . $last : $last;
+			$name .= ' ' . __( 'mit', 'brotarchitekt' ) . ' ' . $list;
 		}
 
 		return $name;
