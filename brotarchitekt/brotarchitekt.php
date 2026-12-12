@@ -139,7 +139,12 @@ final class Brotarchitekt_Plugin {
 			),
 			'mainFlourHint'   => __( 'Wähle bis zu', 'brotarchitekt' ),
 			'mainFloursLabel' => __( 'Hauptmehle', 'brotarchitekt' ),
-			'extrasCounter'   => __( 'Extras ausgewählt — Brühstück wird automatisch berechnet', 'brotarchitekt' ),
+			/* translators: 1: gewaehlte Extras, 2: erlaubte Extras */
+			'extrasCounter'   => __( '%1$d von %2$d gewählt', 'brotarchitekt' ),
+			/* translators: 1: erlaubte Extras, 2: angebotene Extras */
+			'extrasIntro'     => __( 'Wähle bis zu %1$d von %2$d Zutaten für ein Brühstück. Sie machen dein Brot saftiger, aromatischer und länger frisch.', 'brotarchitekt' ),
+			/* translators: 1: erlaubte Extras, 2: angebotene Extras */
+			'extrasIntroDry'  => __( 'Wähle bis zu %1$d von %2$d Zutaten für dein Brot.', 'brotarchitekt' ),
 			'error'           => __( 'Es ist ein Fehler aufgetreten.', 'brotarchitekt' ),
 			'timeBudget'      => __( 'Zeitbudget (Stunden)', 'brotarchitekt' ),
 			'experience'      => __( 'Erfahrungslevel', 'brotarchitekt' ),
@@ -318,6 +323,7 @@ final class Brotarchitekt_Plugin {
 						<h2 class="brotarchitekt-step-title"><?php esc_html_e( 'Extras', 'brotarchitekt' ); ?></h2>
 						<p class="brotarchitekt-step-sub"><?php esc_html_e( 'Möchtest du Saaten oder Körner einarbeiten?', 'brotarchitekt' ); ?></p>
 						<div class="brotarchitekt-notice brotarchitekt-notice--warning" data-extras-warning hidden></div>
+						<p class="brotarchitekt-extras-intro" data-extras-intro></p>
 						<div class="brotarchitekt-extras-grid" data-extras></div>
 						<p class="brotarchitekt-extras-counter" data-extras-counter></p>
 						<p class="brotarchitekt-skip-hint"><?php esc_html_e( 'Keine Extras? Einfach weiter zum nächsten Schritt.', 'brotarchitekt' ); ?></p>
@@ -389,8 +395,8 @@ final class Brotarchitekt_Plugin {
 								<form class="brotarchitekt-share-form" data-share-form hidden novalidate>
 									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Titel', 'brotarchitekt' ); ?> *</span>
 										<input type="text" name="title" maxlength="120" required data-share-title></label>
-									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Beschreibung', 'brotarchitekt' ); ?></span>
-										<textarea name="description" rows="5" maxlength="3000" placeholder="<?php esc_attr_e( 'Was macht dein Brot besonders? Wie ist es geworden?', 'brotarchitekt' ); ?>"></textarea></label>
+									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Einleitung (optional)', 'brotarchitekt' ); ?></span>
+										<textarea name="description" rows="5" maxlength="3000" placeholder="<?php esc_attr_e( 'Ein paar Sätze vorweg: Für wen oder welchen Anlass backst du dieses Brot, und was hat dich an dieser Kombination gereizt?', 'brotarchitekt' ); ?>"></textarea></label>
 									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'Dein Name', 'brotarchitekt' ); ?> *</span>
 										<input type="text" name="name" maxlength="60" required autocomplete="name"></label>
 									<label class="brotarchitekt-share-field"><span><?php esc_html_e( 'E-Mail (optional)', 'brotarchitekt' ); ?></span>

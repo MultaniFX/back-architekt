@@ -234,6 +234,9 @@ class Brotarchitekt_Ingredients_Builder {
 		$extras     = (array) $ctx->input['extras'];
 		$extra_data = Brotarchitekt_Data::get_extras();
 		$items      = array();
+		// Wasser aller Extras in einer Zeile sammeln (sonst steht "Wasser (heiß)" je Extra doppelt da)
+		$water_hot         = 0.0;
+		$water_extra_quick = 0.0;
 
 		if ( empty( $extras ) ) {
 			return array( 'items' => $items, 'water_main' => $water_main );
@@ -307,18 +310,25 @@ class Brotarchitekt_Ingredients_Builder {
 					// TA-Extras: mit Mehl einarbeiten + gleiche Menge Wasser extra
 					// E.4: gleiche Menge Wasser extra – steht als eigene Zeile, NICHT zusaetzlich im Hauptteig-Wasser.
 					$items[] = array( 'name' => $e['name'] . __( ' (mit Mehl einarbeiten)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
-					$items[] = array( 'name' => __( 'Wasser (extra)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
+					$water_extra_quick += $amount;
 				}
 			} elseif ( $ctx->bruehstueck_available ) {
 				// ── Bruehstueck normal ──
 				$water_extra = round( $amount * $e['ratio'], 0 );
 				$water_main -= $water_extra;
 				$items[] = array( 'name' => $e['name'], 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
-				$items[] = array( 'name' => __( 'Wasser (heiß)', 'brotarchitekt' ), 'amount' => $water_extra, 'unit' => 'g', 'percent' => $this->pct( $water_extra ) );
+				$water_hot  += $water_extra;
 			} else {
 				// ── 6-8h + ST: Kein Bruehstueck (Fix 16) ──
 				$items[] = array( 'name' => $e['name'] . __( ' (trocken einarbeiten)', 'brotarchitekt' ), 'amount' => $amount, 'unit' => 'g', 'percent' => $this->pct( $amount ) );
 			}
+		}
+
+		if ( $water_hot > 0 ) {
+			$items[] = array( 'name' => __( 'Wasser (heiß)', 'brotarchitekt' ), 'amount' => $water_hot, 'unit' => 'g', 'percent' => $this->pct( $water_hot ) );
+		}
+		if ( $water_extra_quick > 0 ) {
+			$items[] = array( 'name' => __( 'Wasser (extra)', 'brotarchitekt' ), 'amount' => $water_extra_quick, 'unit' => 'g', 'percent' => $this->pct( $water_extra_quick ) );
 		}
 
 		return array( 'items' => $items, 'water_main' => $water_main );

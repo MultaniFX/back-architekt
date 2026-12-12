@@ -206,6 +206,19 @@
 		const maxExtras = info.max_extras || 5;
 		const container = app.querySelector('[data-extras]');
 		const counterEl = app.querySelector('[data-extras-counter]');
+		const introEl = app.querySelector('[data-extras-intro]');
+		const offered = Math.min(EXTRAS.length, 7);
+		// Gleiche Regel wie im Server (Flour_Calculator): bis 6 Std., oder bis 8 Std. mit Sauerteig/Hybrid, kein Brühstück
+		const noBrueh = state.timeBudget <= 6 || (state.timeBudget <= 8 && state.leavening !== 'yeast');
+		function fmt(tpl, a, b) { return String(tpl).replace('%1$d', a).replace('%2$d', b); }
+		function updateExtrasText() {
+			if (counterEl) counterEl.textContent = fmt(LABELS.extrasCounter || '%1$d von %2$d gewählt', state.extras.length, maxExtras);
+		}
+		if (introEl) {
+			introEl.textContent = fmt(noBrueh
+				? (LABELS.extrasIntroDry || 'Wähle bis zu %1$d von %2$d Zutaten für dein Brot.')
+				: (LABELS.extrasIntro || 'Wähle bis zu %1$d von %2$d Zutaten für ein Brühstück. Sie machen dein Brot saftiger, aromatischer und länger frisch.'), maxExtras, offered);
+		}
 		if (!container) return;
 		container.innerHTML = '';
 		EXTRAS.slice(0, 7).forEach(extra => {
@@ -232,12 +245,12 @@
 				container.querySelectorAll('.brotarchitekt-extras-card').forEach(c => {
 					c.classList.toggle('is-selected', state.extras.includes(c.dataset.extra));
 				});
-				if (counterEl) counterEl.textContent = state.extras.length + '/7 ' + (LABELS.extrasCounter || 'Extras ausgewählt — Brühstück wird automatisch berechnet');
+				updateExtrasText();
 				updateSummary();
 			});
 			container.appendChild(card);
 		});
-		if (counterEl) counterEl.textContent = state.extras.length + '/7 ' + (LABELS.extrasCounter || 'Extras ausgewählt — Brühstück wird automatisch berechnet');
+		updateExtrasText();
 
 		const warnEl = app.querySelector('[data-extras-warning]');
 		if (warnEl) {
