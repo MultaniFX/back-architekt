@@ -1,5 +1,7 @@
 # Brotarchitekt
 
+> **Umgezogen:** Das WordPress-Plugin wird ab Dezember 2026 im Blog-Repo [MultaniFX/volkermampft](https://github.com/MultaniFX/volkermampft) unter `wp-content/plugins/brotarchitekt` gepflegt (mit Historie übernommen). Der Ordner `brotarchitekt/` hier wird nicht mehr aktualisiert. App, Briefing und Screens bleiben in diesem Repo.
+
 **Der Brot-Architekt** – WordPress-Plugin: Geführter Wizard für individuelle Brotrezepte mit grammgenauen Mengen und Zeitplan.
 
 ## Inhalt
